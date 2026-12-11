@@ -7,7 +7,15 @@ const crypto = require('node:crypto');
 const store = require('./store');
 const game = require('./game');
 const rocketLib = require('./rocket');
-let ROCKET = null;
+const roomsLib = require('./rooms');
+let ROCKET = null, ROOMS = null;
+const settling = new Map();
+async function settleRoom(g, n) { /* выплаты раунда: сервер сам начисляет победителям сразу после закрытия ставок */
+  const k = g + n; if (settling.has(k)) return settling.get(k);
+  const pr = (async () => { for (const o of ROOMS.settleList(g, n)) { const pl = await loadPlayer(o.pid), f = g === 'jp' ? 'jp' : 'pv'; const st = pl && pl.state; if (!st || !st[f] || st[f].r !== n) continue; if (o.win > 0) { st.b += o.win; st.h = [(g === 'jp' ? '🏆 Джекпот' : '❄️🔥 Ice vs Fire') + ' · +' + fmtG(o.win) + ' Gram'].concat(st.h || []).slice(0, 40); } st[f] = null; pl.ver++; pl.updated = now(); } })();
+  settling.set(k, pr); setTimeout(() => settling.delete(k), 60000).unref(); return pr;
+}
+
 
 /* ---------- настройки (.env или переменные окружения) ---------- */
 try {
@@ -209,6 +217,7 @@ const server = http.createServer(async (req, res) => {
       if (pl.banned) return send(res, 403, { banned: true });
       if (p === '/api/rev') return send(res, 200, { arev: pl.arev });
       if (!pl.state || !pl.state.srv) { pl.state = game.normalize(pl.state); pl.ver++; } /* баланс и подарки хранит только сервер */
+      if (req.method === 'GET') { if (game.reconcile(pl.state, { rooms: ROOMS, now: Date.now() })) pl.ver++; }
       if (req.method === 'GET') return send(res, 200, { state: game.pub(pl.state), arev: pl.arev, config: cfgPublic() });
       if (req.method === 'PUT') { /* из браузера баланс, подарки и результаты не принимаются вообще — это просто «я жив» */
         await readBody(req, MAX_STATE + 1024);
@@ -222,10 +231,17 @@ const server = http.createServer(async (req, res) => {
       const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
       const body = await readBody(req, 4096); /* сначала читаем запрос, дальше до записи результата нет пауз: два запроса не перемешаются */
       if (!pl.state || !pl.state.srv) pl.state = game.normalize(pl.state);
-      const r = game.act(pl.state, body, { rocket: ROCKET, now: Date.now() });
+      const r = game.act(pl.state, body, { rocket: ROCKET, rooms: ROOMS, pid: pl.id, name: pl.name, now: Date.now() });
       if (r.error) return send(res, 400, { error: r.error, state: game.pub(pl.state) });
       pl.updated = now(); pl.pend++; pl.ver++;
       return send(res, 200, { state: game.pub(pl.state), res: r.res });
+    }
+    if (req.method === 'GET' && (p === '/api/room/jp' || p === '/api/room/pv')) {
+      if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const g = p.slice(10), t = Date.now(), n = ROOMS.rno(g, t);
+      if (ROOMS.closedNow(g, n, t)) await settleRoom(g, n);
+      return send(res, 200, ROOMS.view(g, t, u.id));
     }
     if (req.method === 'GET' && p === '/api/rocket') {
       if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
@@ -320,7 +336,9 @@ async function main() {
     if (!sec) { await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('rk.secret',?,?)", [JSON.stringify(require('node:crypto').randomBytes(32).toString('hex')), now()]]]); sec = await q('rk.secret'); }
     if (!ep) { await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('rk.epoch',?,?)", [JSON.stringify(now() - 60000), now()]]]); ep = await q('rk.epoch'); }
     ROCKET = rocketLib.make(JSON.parse(sec.value), +JSON.parse(ep.value));
-  } catch (e) { console.error('rocket init:', e.message); ROCKET = rocketLib.make(require('node:crypto').randomBytes(32).toString('hex'), now()); }
+    ROOMS = roomsLib.make(+JSON.parse(ep.value));
+  } catch (e) { console.error('rocket init:', e.message); ROCKET = rocketLib.make(require('node:crypto').randomBytes(32).toString('hex'), now()); ROOMS = roomsLib.make(now()); }
+  setInterval(() => { const t = Date.now(); for (const g of ['jp', 'pv']) { const n = ROOMS.rno(g, t); if (ROOMS.closedNow(g, n, t)) settleRoom(g, n).catch(() => {}); if (n > 0) settleRoom(g, n - 1).catch(() => {}); } }, 1000).unref();
   setInterval(flush, FLUSH_MS).unref();
   setInterval(pollDeposits, +process.env.DEP_POLL_MS || 10000).unref();
   setTimeout(pollDeposits, 3000).unref();

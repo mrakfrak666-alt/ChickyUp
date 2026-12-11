@@ -184,36 +184,32 @@ function battle(st, b) {
   return { res: { d, w, p } };
 }
 
-/* ---- джекпот: банк с ботами создаёт сервер, победителя выбирает сервер ---- */
-function jbet(st, b) {
+/* ---- общие комнаты: джекпот и Ice vs Fire (ставки и выплаты проводит сервер, см. rooms.js) ---- */
+function jbet(st, b, ctx) {
+  if (!ctx || !ctx.rooms) return { error: 'комната недоступна' };
+  reconcile(st, ctx);
   const e = validBet(st, b.bet); if (e) return { error: e };
-  if (!st.jp) { const names = BOTS.slice().sort(() => crypto.randomInt(0, 2) - .5).slice(0, 4); st.jp = { my: 0, bots: names.map(n => ({ n, amt: ri(1000, 11000) })) }; }
-  st.b -= b.bet; st.tb++; st.jp.my += b.bet;
-  return { res: { my: st.jp.my, list: st.jp.bots.concat([{ n: 'Ты', amt: st.jp.my }]) } };
+  const n = ctx.rooms.rno('jp', ctx.now), prev = st.jp && st.jp.r === n ? st.jp.my : 0;
+  const r = ctx.rooms.bet('jp', ctx.pid, ctx.name, b.bet, ctx.now, undefined, prev); if (r.error) return r;
+  st.b -= b.bet; st.tb++; st.jp = { r: n, my: prev + b.bet };
+  return { res: { my: st.jp.my, r: n } };
 }
-function jspin(st) {
-  const j = st.jp; if (!j) return { error: 'нет ставки' };
-  const list = j.bots.concat([{ n: 'Ты', amt: j.my }]), pot = list.reduce((a, x) => a + x.amt, 0);
-  let r = rnd() * pot, win = list[0]; for (const x of list) { if (r < x.amt) { win = x; break; } r -= x.amt; }
-  const pr = Math.floor(pot * .85); st.jp = null;
-  if (win.n === 'Ты') { st.b += pr; hist(st, '🏆 Джекпот · +' + fmt(pr) + ' Gram'); }
-  return { res: { list, winner: win.n, pot, pr } };
-}
-
-/* ---- Ice vs Fire ---- */
-function pvbet(st, b) {
+function pvbet(st, b, ctx) {
   const s = b.side; if (s !== 'ice' && s !== 'fire') return { error: 'bad' };
+  if (!ctx || !ctx.rooms) return { error: 'комната недоступна' };
+  reconcile(st, ctx);
   const e = validBet(st, b.bet); if (e) return { error: e };
-  if (!st.pv) { let ice = 0, fire = 0; for (let i = 0; i < 8; i++) { const a = ri(500, 6500), side = i === 0 ? 'ice' : i === 1 ? 'fire' : (crypto.randomInt(0, 2) ? 'ice' : 'fire'); if (side === 'ice') ice += a; else fire += a; } st.pv = { s: null, b: 0, ice, fire }; }
-  const p = st.pv; if (p.s && p.s !== s) return { error: 'Нельзя ставить на обе стороны' };
-  st.b -= b.bet; st.tb++; p.s = s; p.b += b.bet; p[s] += b.bet;
-  return { res: { ice: p.ice, fire: p.fire, my: p.b, side: s } };
+  const n = ctx.rooms.rno('pv', ctx.now), prev = st.pv && st.pv.r === n ? st.pv.b : 0;
+  const r = ctx.rooms.bet('pv', ctx.pid, ctx.name, b.bet, ctx.now, s, prev); if (r.error) return r;
+  st.b -= b.bet; st.tb++; st.pv = { r: n, s, b: prev + b.bet };
+  return { res: { my: st.pv.b, side: s, r: n } };
 }
-function pvfin(st) {
-  const p = st.pv; if (!p) return { error: 'нет ставки' };
-  const t = p.ice + p.fire, w = rnd() < p.ice / t ? 'ice' : 'fire';
-  const win = p.s === w ? Math.floor(p.b / p[w] * t * .85) : 0; st.b += win; st.pv = null;
-  return { res: { w, win, ice: p.ice, fire: p.fire } };
+/* ставка осталась без раунда (например, сервер перезапускали) — возвращаем её */
+function reconcile(st, ctx) {
+  let ch = false; if (!ctx || !ctx.rooms) return ch;
+  if (st.jp && st.jp.r < ctx.rooms.rno('jp', ctx.now)) { st.b += st.jp.my; st.jp = null; ch = true; }
+  if (st.pv && st.pv.r < ctx.rooms.rno('pv', ctx.now)) { st.b += st.pv.b; st.pv = null; ch = true; }
+  return ch;
 }
 
 /* ---- ракета: ставки и выплаты по серверным часам ---- */
@@ -255,10 +251,9 @@ function act(st, b, ctx) {
     case 'bstart': case 'bjump': case 'bcash': return bunny(st, b);
     case 'race': return race(st, b);
     case 'cb': return battle(st, b);
-    case 'jbet': return jbet(st, b);
-    case 'jspin': return jspin(st);
-    case 'pvbet': return pvbet(st, b);
-    case 'pvfin': return pvfin(st);
+    case 'jbet': return jbet(st, b, ctx);
+    case 'pvbet': return pvbet(st, b, ctx);
+    case 'sync': reconcile(st, ctx); return { res: {} };
     case 'rbet': case 'rcash': case 'rsettle': return rocket(st, b, ctx);
     case 'daily': return daily(st);
     case 'claim': return claim(st, b);
@@ -278,4 +273,4 @@ function act(st, b, ctx) {
   return { error: 'неизвестное действие' };
 }
 const pub = st => { const o = {}; for (const k of Object.keys(st)) if (k[0] !== '_') o[k] = st[k]; return o; };
-module.exports = { pub, act, defaultState, normalize, cv, NF, CASES };
+module.exports = { reconcile, pub, act, defaultState, normalize, cv, NF, CASES };
