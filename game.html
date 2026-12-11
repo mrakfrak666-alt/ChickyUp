@@ -770,7 +770,7 @@ function reset(){var b=$('rbtn');b.textContent='Старт';b.className=''}
 /* Задания и бонусы */
 var TASKS=[['Открой 3 кейса','tc',3,200],['Сыграй 3 раза в ракету','tb',3,200],['Открой 10 кейсов','tc',10,800]];
 function tasks(){if(!$('tasklist'))return;$('tasklist').innerHTML=TASKS.map(function(t,i){var d=Math.min(S[t[1]],t[2]),done=S.cd[i];return '<div class="card task"><div style="text-align:left"><b>'+t[0]+'</b><br><small style="color:var(--mut)">'+d+'/'+t[2]+' · награда '+fmt(t[3])+' Gram</small></div><button '+(done||d<t[2]?'disabled':'')+' onclick="claim('+i+')">'+(done?'Готово':'Забрать')+'</button></div>'}).join('')}
-function claim(i){if(S.cd[i])return;S.cd[i]=1;S.b+=TASKS[i][3];save()}
+function claim(i){if(S.cd[i])return;S.cd[i]=1;S.b+=TASKS[i][3];save();window.SV&&window.SV({a:'claim',i:i})}
 function daily(){if(Date.now()-S.bn<86400000)return;S.bn=Date.now();S.b+=500;save()}
 var bp=0,bm=1,bact=false,bbt=0,BN=20,ch='r',PR={r:[0.8,1.145],h:[0.65,1.39]};
 function ani(t){var r=t=='r',c=r?'#f2f2f7':'#b98655',e=r?11:17;return '<svg viewBox="0 0 60 60"><circle cx="12" cy="40" r="5" fill="#fff"/><ellipse cx="29" cy="'+(r?42:40)+'" rx="18" ry="'+(r?14:11)+'" fill="'+c+'"/><ellipse cx="21" cy="52" rx="9" ry="4" fill="'+c+'"/><ellipse cx="35" cy="'+(e+1)+'" rx="3.5" ry="'+e+'" fill="'+c+'"/><ellipse cx="43" cy="'+(e+1)+'" rx="3.5" ry="'+e+'" fill="'+c+'"/><ellipse cx="35" cy="'+(e+2)+'" rx="1.5" ry="'+(e-4)+'" fill="#f4a6b8"/><ellipse cx="43" cy="'+(e+2)+'" rx="1.5" ry="'+(e-4)+'" fill="#f4a6b8"/><circle cx="40" cy="29" r="10" fill="'+c+'"/><circle cx="43" cy="27" r="1.8" fill="#222"/><circle cx="49" cy="31" r="1.6" fill="#f4a6b8"/></svg>'}
@@ -994,8 +994,8 @@ function burst(r,yf){var c=$('cfx'),s=$('cstage'),d=window.devicePixelRatio||1,w
 (function f(){g.clearRect(0,0,w,h);var n2=0;P.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.vx*=.99;p.l-=.011;p.r+=p.vr;if(p.l>0){n2++;g.globalAlpha=p.l;g.fillStyle=p.c;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);g.restore()}});if(n2)requestAnimationFrame(f);else g.clearRect(0,0,w,h)})()}
 window.showCase=function(i){var c=CASES[i];if(busy)return;keepPd();cur=i;$('ctitle').innerHTML=(c[8]?'<img src="'+c[8]+'" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle">':im(c[5]||3,30))+' '+c[1];$('cbtn').textContent='Открыть за '+fmt(c[2])+' Gram';$('cbtn').disabled=false;$('cres').innerHTML='';$('chest').className='chest';(function(){var e=$('chest');window.__chs=window.__chs||e.innerHTML;e.innerHTML=c[8]?'<img src="'+c[8]+'" alt="">':window.__chs;e.classList.toggle('img',!!c[8])})();var s=$('strip'),h='',k;s.className='strip';for(k=0;k<14;k++)h+=tile(pkc(i));s.innerHTML=h;
 var o=NF.map(function(x,k){return k}).filter(function(k){if(c[7])return c[7].indexOf(k)>=0;if(k>=NB)return false;var r=c[4];return !r||(NF[k][1]>=r[0]&&NF[k][1]<=r[1]&&(!c[6]||c[6].indexOf(NF[k][0])>=0))}).sort(function(a,b){return NF[b][1]-NF[a][1]});$('prizes').innerHTML=o.map(function(k){return '<div class="pr q'+rar(k)+'"><span>'+im(k,32)+' '+NF[k][0]+'</span><span>'+fmt(cv(k))+' Gram</span></div>'}).join('');go('case');s.style.transition='none';s.style.transform='translateX('+(-(4*90+45-s.parentNode.clientWidth/2))+'px)'};
-window.openCase=function(i,SW){var c=CASES[i],p=c[2];if(busy)return;if(SW===undefined&&S.b<p){$('cres').innerHTML='<div class="tip" style="margin:0">Не хватает Gram</div>';return}
-if(SW===undefined&&window.FANUP_SERVER&&FANUP_SERVER.act){busy=true;$('cbtn').disabled=true;FANUP_SERVER.act({a:'open',i:i}).then(function(r){busy=false;openCase(i,r.res.w)}).catch(function(e){busy=false;$('cbtn').disabled=false;$('cres').innerHTML='<div class="tip" style="margin:0">'+((e&&e.message)||'Ошибка')+'</div>'});return}
+window.__openCase=window.openCase=function(i,SW){var c=CASES[i],p=c[2];if(busy)return;if(SW===undefined&&S.b<p){$('cres').innerHTML='<div class="tip" style="margin:0">Не хватает Gram</div>';return}
+if(SW===undefined&&window.FANUP_SERVER&&FANUP_SERVER.act){busy=true;$('cbtn').disabled=true;FANUP_SERVER.act({a:'open',i:i}).then(function(r){busy=false;__openCase(i,r.res.w)}).catch(function(e){busy=false;$('cbtn').disabled=false;$('cres').innerHTML='<div class="tip" style="margin:0">'+((e&&e.message)||'Ошибка')+'</div>'});return}
 if(SW===undefined)keepPd();
 busy=true;if(SW===undefined){S.b-=p;S.tc++}save();try{FXS.play('open')}catch(e){}$('cbtn').disabled=true;$('cres').innerHTML='';try{AC&&AC.resume()}catch(e){}
 var w=SW!==undefined?SW:pkc(i),W=48,h='',k,ch=$('chest'),s=$('strip');S.pd=w;S.sn=S.sn||{};S.sn[w]=1;save();for(k=0;k<56;k++)h+=tile(k==W?w:pkc(i),k==W?' win':'');
@@ -1013,7 +1013,7 @@ function hist(t){(S.h=S.h||[]).unshift(t);S.h=S.h.slice(0,40)}
 function nm(k){return '[nft:'+k+'] '+NF[k][0]}
 function addG(k,n){G()[k]=(G()[k]||0)+(n||1);S.sn=S.sn||{};S.sn[k]=1}
 function takeG(k){var g=G();if(!(g[k]>0))return false;g[k]--;if(!g[k])delete g[k];return true}
-function SV(b){return window.FANUP_SERVER&&FANUP_SERVER.act?FANUP_SERVER.act(b).catch(function(){}):Promise.resolve(null)}
+window.SV=SV;function SV(b){return window.FANUP_SERVER&&FANUP_SERVER.act?FANUP_SERVER.act(b).catch(function(){}):Promise.resolve(null)}
 function keepPd(note){var k=S.pd;if(k==null)return;S.pd=null;addG(k);hist(nm(k)+' · в инвентарь');save();if(note)toast('📦 '+NF[k][0]+' добавлен в инвентарь');SV({a:'keep'})}
 function payPu(){var p=S.pu;if(!p)return null;S.pu=null;if(p.c!=null)S.b+=p.c;else if(p.k!=null)addG(p.k,p.n||1);return p}
 S.sn=S.sn||{};Object.keys(G()).forEach(function(k){S.sn[k]=1});
@@ -1079,27 +1079,29 @@ window.upPick=function(side){if(ub)return;var m=UMODE,g=G();
  var mn=Math.min.apply(null,NF.map(function(x,k){return cv(k)}));
  pkOpen('Подарок для апгрейда',ks2.length?ks2.map(function(k){return pRow(k,'d',(85*sv/cv(k)).toFixed(1)+'%')}).join(''):'<p class="tip">'+(sv*20<mn?'Слишком мало: нужно от '+fmt(Math.ceil(mn/20))+' Gram.':'Нет подарков дороже этой цены.')+'</p>')};
 window.upSet=function(side,k){if(ub)return;if(side=='s')US=k;else{UD=k;UDA=false}pkClose();upDraw()};
-window.upGo=function(){if(ub)return;var r=$('upr'),m=UMODE,sv=srcVal(),coin=(m=='cc'||m=='cg'),gsrc=(m=='gc'||m=='gg'),gdst=(m=='cg'||m=='gg');
+window.__upGo=window.upGo=function(SR){if(ub)return;if(SR&&SR.win===undefined)SR=undefined;var r=$('upr'),m=UMODE,sv=srcVal(),coin=(m=='cc'||m=='cg'),gsrc=(m=='gc'||m=='gg'),gdst=(m=='cg'||m=='gg');
  if(coin){if(!(sv>=10)){r.textContent='Минимальная ставка 0,1 Gram';return}if(sv>S.b){r.textContent='Не хватает Gram';return}}
  if(gsrc&&!(US>=0&&G()[US]>0)){r.textContent='Выбери подарок из инвентаря';return}
  if(gdst){if(UD<0){r.textContent='Выбери подарок для апгрейда';return}if(!dstOk()){UD=-1;upDraw();r.textContent='Этот подарок не подходит по цене';return}}
- var c=gdst?.85*sv/cv(UD):.85/UM,rr=Math.random(),win=rr<c,sk=win&&c>=UPS_MIN&&rr<UPS,lbl=coin?fmt(sv)+' Gram':NF[US][0],K=0,chain=[UD];
- if(gdst){ // цепочка подарков: каждый следующий ~в 2 раза дороже
+ if(SR===undefined&&window.FANUP_SERVER&&FANUP_SERVER.act){ub=true;r.textContent='⏳';FANUP_SERVER.act({a:'up',m:m,um:UM,sv:coin?sv:0,s:gsrc?US:-1,d:gdst?UD:-1},{defer:1}).then(function(x){ub=false;window.__upC=x.commit;__upGo(x.res)}).catch(function(e){ub=false;r.textContent=(e&&e.message)||'Ошибка';upDraw()});return}
+ var c=gdst?.85*sv/cv(UD):.85/UM,rr=Math.random(),win=SR?SR.win:rr<c,sk=SR?SR.sk:win&&c>=UPS_MIN&&rr<UPS,lbl=coin?fmt(sv)+' Gram':NF[US][0],K=0,chain=SR?SR.chain:[UD];
+ if(gdst&&!SR){ // цепочка подарков: каждый следующий ~в 2 раза дороже
   while(chain.length<=UPS_MAX){var cur=cv(chain[chain.length-1]),bk=-1,bd=1e9;
    NF.forEach(function(x,k){var v=cv(k),q=v/cur;if(q>=1.4&&q<=3.6){var d=Math.abs(Math.log(q/2));if(d<bd){bd=d;bk=k}}});
    if(bk<0)break;chain.push(bk)}}
  var cap=gdst?chain.length-1:UPS_MAX;
- if(sk)while(K<cap&&Math.random()<.5)K++;
+ if(SR)K=SR.K;else if(sk)while(K<cap&&Math.random()<.5)K++;
  var mul=Math.pow(2,K),base=gdst?{k:UD}:{c:Math.floor(sv*UM)},prize=!win?null:gdst?{k:chain[K]}:{c:base.c*mul};
- ub=true;S.tb++;if(coin)S.b-=sv;else takeG(US);S.pu=prize;save();r.textContent='';
+ if(SR)prize=SR.prize;
+ ub=true;if(!SR){S.tb++;if(coin)S.b-=sv;else takeG(US);S.pu=prize;save()}r.textContent='';
  var gg=$('upp'),V=$('v-up'),hw=c*180,pw=UPV*180,f=.05+.9*Math.random(),sd=Math.random()<.5?-1:1,ang;
  if(sk)ang=180+(Math.random()-.5)*pw*1.5;
  else if(win)ang=c>=UPS_MIN?180+sd*(pw+1.5+(hw-pw-3)*Math.random()):180+(f-.5)*c*360;
  else ang=180+hw+(360-c*360)*f;
  function spin(a,cb){ua=Math.ceil(ua/360)*360+1440+a;gg.style.transition='transform 4s cubic-bezier(.1,.7,.1,1)';gg.style.transform='rotate('+ua+'deg)';setTimeout(cb,4200)}
- function end(){V.classList.remove('streak');UST=false;if(!(US>=0&&G()[US]>0))US=-1;if(win){UD=-1;UDA=false}ub=false;upDraw()}
+ function end(){if(SR&&window.__upC){window.__upC();window.__upC=null}V.classList.remove('streak');UST=false;if(!(US>=0&&G()[US]>0))US=-1;if(win){UD=-1;UDA=false}ub=false;upDraw()}
  function gl(k){return im(k,24)+' <b>'+NF[k][0]+'</b> ('+fmt(cv(k))+')'}
- function fin(){var p=payPu();
+ function fin(){var p=SR?prize:payPu();
   if(win&&p){var tag=K?'🔥 STREAK ×'+mul+'! ':(sk?'✅ Апгрейд удался! (Streak: дальше не повезло) ':'✅ Апгрейд удался! ');
    if(p.k!=null){hist(nm(p.k)+' · апгрейд удался'+(sk?' · streak '+K:''));save();FXW('⬆️ '+NF[p.k][0],cv(p.k),sv,p.k);r.innerHTML=tag+im(p.k,30)+' '+NF[p.k][0]+' теперь в инвентаре'}
    else{hist('⬆️ Апгрейд удался'+(sk?' · streak ×'+mul:'')+' · +'+fmt(p.c)+' Gram');save();FXW('⬆️ Апгрейд'+(K?' ×'+mul:''),p.c,sv,null,'⬆️');r.textContent=tag+'+'+fmt(p.c)+' Gram'}}
@@ -1269,11 +1271,13 @@ window.slBet=function(n){$('slbet').value=n};
 function slEval(fin,bet){var pay=0,lines=[];SLL.forEach(function(L){var v=L.map(function(p){return fin[p[1]][p[0]]}),r=v.filter(function(x){return x!=WI}),a=r.length?r[0]:WI;
  if(r.every(function(x){return x==a})){pay+=Math.floor(bet*SLS[a].m);lines.push(L)}});return {pay:pay,lines:lines}}
 function slNear(f){return SLL.some(function(L){if(L[0][1]==L[1][1])return false;var a=f[L[0][1]][L[0][0]],b=f[L[1][1]][L[1][0]];return a==b})}
-window.slSpin=function(){if(SLb)return;var bet=gin('slbet');
+window.__slSpin=window.slSpin=function(SR){if(SLb)return;if(SR&&SR.type)SR=undefined;var bet=gin('slbet');
  if(!(bet>=10)){$('slres').className='res';$('slres').textContent='Минимальная ставка 0,1 Gram';return}
  if(bet>S.b){$('slres').className='res';$('slres').textContent='Не хватает Gram';return}
+ if(SR===undefined&&window.FANUP_SERVER&&FANUP_SERVER.act){SLb=true;$('slgo').disabled=true;FANUP_SERVER.act({a:'slot',bet:bet},{defer:1}).then(function(x){SLb=false;window.__slC=x.commit;__slSpin(x.res)}).catch(function(e){SLb=false;SLauto=0;$('slgo').disabled=false;$('slres').className='res';$('slres').textContent=(e&&e.message)||'Ошибка'});return}
  SLb=true;S.b-=bet;S.tb++;
- var fin=[slCol(),slCol(),slCol()],res=slEval(fin,bet);
+ var fin=SR?SR.fin:[slCol(),slCol(),slCol()],res=slEval(fin,bet);
+ if(SR)res.pay=SR.pay;
  S.sl={p:res.pay,b:bet};save();
  $('slres').className='res';$('slres').textContent='';$('slgo').disabled=true;
  var near=slNear(fin),end=0;$('slm').classList.add('spin');$('slm').classList.remove('hit');
@@ -1290,7 +1294,7 @@ window.slAuto=function(){if(SLauto){SLauto=0;$('slauto').textContent='Авто �
 function slNext(){if(SLb)return;if(!SLauto||!$('slm').offsetParent||!(gin('slbet')>0)||gin('slbet')>S.b){SLauto=0;$('slauto').textContent='Авто ×10';return}
  SLauto--;$('slauto').textContent='Стоп · осталось '+SLauto;slSpin()}
 function slBig(w){var o=document.createElement('div');o.id='slbig';o.innerHTML='<div>Крупный выигрыш</div><div>+'+fmt(w)+' Gram</div>';o.onclick=function(){o.remove()};document.body.appendChild(o);cbConf();setTimeout(function(){o.remove()},2600)}
-function slFin(res,bet){$('slm').classList.remove('spin');var sl=S.sl;if(!sl)return;S.sl=null;S.b+=sl.p;if(sl.p>0){hist('🎰 Слоты · выигрыш +'+fmt(sl.p)+' Gram');FXW('🎰 Слоты',sl.p,bet,null,'🎰')}save();
+function slFin(res,bet){$('slm').classList.remove('spin');var sl=S.sl;if(!sl)return;S.sl=null;S.b+=sl.p;if(sl.p>0){hist('🎰 Слоты · выигрыш +'+fmt(sl.p)+' Gram');FXW('🎰 Слоты',sl.p,bet,null,'🎰')}save();if(window.__slC){window.__slC();window.__slC=null}
  res.lines.forEach(function(L){L.forEach(function(p){var e=$('sls'+p[1]).children[SLN+3+p[0]];if(e)e.classList.add('win')})});
  var r=$('slres');if(sl.p>0){r.className='res ok';r.textContent='🎉 Выигрыш! +'+fmt(sl.p)+' Gram'+(res.lines.length>1?' · линий: '+res.lines.length:'');try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}}
  else{r.className='res';r.textContent='Не повезло, крути ещё'}
@@ -1703,7 +1707,7 @@ var tg=document.querySelector('.ban.b2 .tag');
 var DR=[1,2,3,4,6,8,10],DX=5;/* в сотых Gram: 0.01…0.1, с 8-го дня по 0.05 */
 function drw(day){return day<7?DR[day]:DX}
 function dst(){var e=Date.now()-(S.bn||0),lost=!S.bn||e>=2*86400000,day=lost?0:(S.ds||0);return{ready:e>=86400000,day:day,left:86400000-e,lost:lost}}
-window.daily=function(){var d=dst();if(!d.ready)return;var r=drw(d.day);S.ds=d.day+1;S.bn=Date.now();S.b+=r;(S.h=S.h||[]).unshift('🎁 Ежедневный бонус · день '+(d.day+1)+' · +'+fmt(r)+' Gram');save()};
+window.daily=function(){var d=dst();if(!d.ready)return;var r=drw(d.day);S.ds=d.day+1;S.bn=Date.now();S.b+=r;(S.h=S.h||[]).unshift('🎁 Ежедневный бонус · день '+(d.day+1)+' · +'+fmt(r)+' Gram');save();window.SV&&window.SV({a:'daily'})};
 var bc=document.querySelector('#v-bonus .card');
 if(bc){bc.className='card dly';bc.innerHTML='<h3>🔥 Ежедневная серия</h3><p>Заходи каждый день — награда растёт. С 8-го дня — по 0,05 Gram каждый день. Пропустишь день — серия начнётся заново.</p><div class="dgrid" id="dgrid"></div><p id="bt" style="margin:0 0 10px;text-align:center"></p><button id="bb" onclick="daily()"></button>'}
 function drawDaily(){var g=$('dgrid');if(!g)return;var d=dst(),got=d.lost?0:(S.ds||0),now=d.ready?Math.min(d.day,7):-1;
@@ -2168,7 +2172,7 @@ Object.keys(A).forEach(function(b){var ban=document.querySelector('#v-games .ban
 })();</script>
 <script>
 /* Режимы, расчёт которых ещё не перенесён на сервер, на сервере закрыты: иначе через них можно было бы накрутить баланс. */
-(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={games:1,cases:1,case:1,inv:1,rating:1},t0=window.tab;
+(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={games:1,cases:1,case:1,inv:1,rating:1,up:1,slot:1,bonus:1},t0=window.tab;
 window.tab=function(t){if(!OPEN[t]){try{toast('🔒 Режим временно закрыт: переносим расчёты на сервер. Скоро вернётся!')}catch(e){}return}t0(t)};})();
 </script>
 </body></html>

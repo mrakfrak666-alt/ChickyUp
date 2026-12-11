@@ -33,6 +33,65 @@ const addG = (st, k, n) => { st.g[k] = (st.g[k] || 0) + (n || 1); st.sn[k] = 1; 
 function keepPd(st) { const k = st.pd; if (k == null) return; st.pd = null; addG(st, k); hist(st, nm(k) + ' · в инвентарь'); }
 const isIdx = k => Number.isInteger(k) && k >= 0 && k < NF.length;
 
+
+/* ---- апгрейд ---- */
+const UPS = .02, UPS_MIN = .1, UPS_MAX = 5, UMS = [1.5, 2, 3, 5, 10, 20];
+function upgrade(st, b) {
+  const m = b.m; if (!['cc', 'cg', 'gc', 'gg'].includes(m)) return { error: 'bad mode' };
+  const coin = m === 'cc' || m === 'cg', gsrc = m === 'gc' || m === 'gg', gdst = m === 'cg' || m === 'gg';
+  const UM = +b.um; if (!UMS.includes(UM)) return { error: 'bad multiplier' };
+  let sv, US = -1, UD = -1;
+  if (coin) { sv = b.sv; if (!Number.isInteger(sv) || sv < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (sv > st.b) return { error: 'Не хватает Gram' }; }
+  else { US = b.s; if (!isIdx(US) || !(st.g[US] > 0)) return { error: 'Выбери подарок из инвентаря' }; sv = cv(US); }
+  if (gdst) { UD = b.d; if (!isIdx(UD)) return { error: 'Выбери подарок для апгрейда' }; const dv = cv(UD); if (!(dv > sv && dv <= sv * 20)) return { error: 'Этот подарок не подходит по цене' }; }
+  const c = gdst ? .85 * sv / cv(UD) : .85 / UM, rr = rnd(), win = rr < c, sk = win && c >= UPS_MIN && rr < UPS;
+  const lbl = coin ? fmt(sv) + ' Gram' : NF[US][0], chain = [UD];
+  if (gdst) { /* цепочка подарков: каждый следующий ~в 2 раза дороже */
+    while (chain.length <= UPS_MAX) {
+      const cur = cv(chain[chain.length - 1]); let bk = -1, bd = 1e9;
+      NF.forEach((x, k) => { const q = cv(k) / cur; if (q >= 1.4 && q <= 3.6) { const d = Math.abs(Math.log(q / 2)); if (d < bd) { bd = d; bk = k; } } });
+      if (bk < 0) break; chain.push(bk);
+    }
+  }
+  const cap = gdst ? chain.length - 1 : UPS_MAX; let K = 0;
+  if (sk) while (K < cap && rnd() < .5) K++;
+  const mul = Math.pow(2, K), prize = !win ? null : gdst ? { k: chain[K] } : { c: Math.floor(sv * UM) * mul };
+  st.tb++; if (coin) st.b -= sv; else { st.g[US]--; if (!st.g[US]) delete st.g[US]; }
+  if (win) {
+    if (prize.k != null) { addG(st, prize.k, 1); hist(st, nm(prize.k) + ' · апгрейд удался' + (sk ? ' · streak ' + K : '')); }
+    else { st.b += prize.c; hist(st, '⬆️ Апгрейд удался' + (sk ? ' · streak ×' + mul : '') + ' · +' + fmt(prize.c) + ' Gram'); }
+  } else hist(st, 'Апгрейд не удался · сгорело: ' + lbl);
+  return { res: { win, sk, K, mul, prize, chain: gdst ? chain : [] } };
+}
+
+/* ---- слоты ---- */
+const SLS = [['Candy Cane', .274, 1.5], ['Lush Bouquet', .221, 2.4], ['Eternal Rose', .189, 3.3], ['Diamond Ring', .147, 4.6], ['Heroic Helmet', .105, 7.4], ['Plush Pepe', .064, 16.5]].map(x => ({ w: x[1], m: x[2] }));
+const SLL = [[[0, 0], [0, 1], [0, 2]], [[1, 0], [1, 1], [1, 2]], [[2, 0], [2, 1], [2, 2]], [[0, 0], [1, 1], [2, 2]], [[2, 0], [1, 1], [0, 2]], [[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 1], [2, 1]], [[0, 2], [1, 2], [2, 2]]];
+function slRnd() { const r = rnd(); let a = 0; for (let i = 0; i < SLS.length; i++) { a += SLS[i].w; if (r < a) return i; } return 0; }
+function slot(st, b) {
+  const bet = b.bet; if (!Number.isInteger(bet) || bet < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (bet > st.b) return { error: 'Не хватает Gram' };
+  const fin = [0, 1, 2].map(() => [slRnd(), slRnd(), slRnd()]); let pay = 0;
+  SLL.forEach(L => { const v = L.map(p => fin[p[1]][p[0]]); if (v.every(x => x === v[0])) pay += Math.floor(bet * SLS[v[0]].m); });
+  st.b -= bet; st.tb++; st.b += pay; if (pay > 0) hist(st, '🎰 Слоты · выигрыш +' + fmt(pay) + ' Gram');
+  return { res: { fin, pay } };
+}
+
+/* ---- бонус и задания ---- */
+const DR = [1, 2, 3, 4, 6, 8, 10], DX = 5, DAY = 86400000;
+const TASKS = [['tc', 3, 200], ['tb', 3, 200], ['tc', 10, 800]];
+function daily(st) {
+  const t = Date.now(), e = t - (st.bn || 0), lost = !st.bn || e >= 2 * DAY, day = lost ? 0 : (st.ds || 0);
+  if (e < DAY) return { error: 'Бонус ещё не готов' };
+  const r = day < 7 ? DR[day] : DX; st.ds = day + 1; st.bn = t; st.b += r; hist(st, '🎁 Ежедневный бонус · день ' + (day + 1) + ' · +' + fmt(r) + ' Gram');
+  return { res: { r } };
+}
+function claim(st, b) {
+  const i = b.i; if (!Number.isInteger(i) || !TASKS[i]) return { error: 'bad' };
+  if (!st.cd || typeof st.cd !== 'object') st.cd = {};
+  if (st.cd[i]) return { error: 'уже получено' }; if (!((st[TASKS[i][0]] || 0) >= TASKS[i][1])) return { error: 'задание не выполнено' };
+  st.cd[i] = 1; st.b += TASKS[i][2]; return { res: {} };
+}
+
 /* возвращает { error } или { res }. Меняет st. */
 function act(st, b) {
   switch (b && b.a) {
@@ -42,6 +101,10 @@ function act(st, b) {
       keepPd(st); st.b -= p; st.tc++;
       const w = pkc(i); st.pd = w; st.sn[w] = 1; return { res: { w } };
     }
+    case 'up': return upgrade(st, b);
+    case 'slot': return slot(st, b);
+    case 'daily': return daily(st);
+    case 'claim': return claim(st, b);
     case 'keep': keepPd(st); return { res: {} };
     case 'dsell': { const k = st.pd; if (k == null) return { error: 'нечего продавать' }; const v = cv(k); st.pd = null; st.b += v; hist(st, nm(k) + ' · продан +' + fmt(v) + ' Gram'); return { res: { v } }; }
     case 'gsell': {

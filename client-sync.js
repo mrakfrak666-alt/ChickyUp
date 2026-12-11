@@ -28,11 +28,16 @@
  /* 4. Игровые действия идут через сервер: он сам списывает ставку, выбирает результат и возвращает настоящее состояние */
  var qq=Promise.resolve();
  function applyState(st){if(!st||!window.S)return;Object.keys(st).forEach(function(k){window.S[k]=st[k]});try{window.save()}catch(e){}try{var v=document.getElementById('v-inv');if(v&&v.classList.contains('on')&&window.inv)window.inv()}catch(e){}}
- FANUP_SERVER.act=function(body){
+ var seq=0;
+ FANUP_SERVER.act=function(body,opt){
+  var defer=opt&&opt.defer;
   var run=function(){return fetch('/api/act',{method:'POST',headers:hdr({'Content-Type':'application/json'}),body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{s:r.status,j:j}})}).then(function(x){
    if(x.s==403){FANUP_SERVER.banned=true;throw new Error('Доступ закрыт')}
-   if(x.j&&x.j.state)applyState(x.j.state);
+   var my=++seq;
+   if(x.j&&x.j.state&&!(defer&&x.s==200))applyState(x.j.state);
    if(x.s!=200)throw new Error((x.j&&x.j.error)||'Ошибка сервера, попробуй ещё раз');
+   /* defer: результат известен сразу, а баланс на экране обновляем, когда доиграет анимация (commit) */
+   if(defer)x.j.commit=function(){if(my===seq)applyState(x.j.state)};
    return x.j})};
   qq=qq.then(run,run);return qq};
 
