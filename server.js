@@ -165,13 +165,26 @@ function commentOf(m) {
   if (mc.body) { try { const x = /\x00\x00\x00\x00(CUP-[\w-]{1,32})/.exec(Buffer.from(mc.body, 'base64').toString('latin1')); if (x) return x[1]; } catch (e) {} }
   return '';
 }
-async function creditPlayer(pl, coins) {
+async function creditPlayer(pl, coins, label) {
   const st = game.normalize(pl.state || game.defaultState());
   st.b = (+st.b || 0) + coins;
-  st.h = [('💎 Пополнение · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
+  st.h = [((label || '💎 Пополнение') + ' · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
   pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
   await flush();
 }
+
+/* ---------- вывод: заявки, которые владелец оплачивает сам (ключей кошелька на сервере нет) ---------- */
+const WD_MIN = +process.env.WD_MIN || 100; /* 1 Gram */
+function crc16(b) { let c = 0; for (const x of b) { c ^= x << 8; for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff; } return c; }
+function validAddr(a) {
+  if (/^0:[0-9a-fA-F]{64}$/.test(a)) return true;
+  if (!/^[A-Za-z0-9_-]{48}$/.test(a)) return false;
+  const b = Buffer.from(a.replace(/-/g, '+').replace(/_/g, '/'), 'base64'); if (b.length !== 36) return false;
+  if (b[0] !== 0x11 && b[0] !== 0x51) return false; /* основная сеть (не тестовая) */
+  if (b[1] !== 0 && b[1] !== 0xff) return false;
+  return crc16(b.subarray(0, 34)) === ((b[34] << 8) | b[35]);
+}
+async function tgNotify(text) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
 let depSince = 0;
 async function handleTx(t) {
   const m = t && t.in_msg;
@@ -248,6 +261,34 @@ const server = http.createServer(async (req, res) => {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
       return send(res, 200, ROCKET.info(Date.now()));
     }
+    if (p === '/api/withdraw' && req.method === 'POST') {
+      if (limited(ip, 20)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const body = await readBody(req, 2048); /* сначала читаем запрос, дальше до списания нет пауз */
+      const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
+      const coins = body.coins, addr = String(body.addr || '').trim(), st = pl.state;
+      if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
+      if (!Number.isInteger(coins) || coins < WD_MIN) return send(res, 400, { error: 'Минимум для вывода — ' + fmtG(WD_MIN) + ' Gram' });
+      if (!validAddr(addr)) return send(res, 400, { error: 'Неверный адрес TON-кошелька' });
+      if (st.b < coins) return send(res, 400, { error: 'Не хватает Gram' });
+      st.b -= coins; pl.ver++; pl.updated = now(); /* списали сразу, до любых ожиданий */
+      const refund = () => { st.b += coins; pl.ver++; };
+      try {
+        const cnt = (await B.batch([["SELECT COUNT(*) c FROM withdrawals WHERE player=? AND status='pending'", [pl.id]]]))[0].rows[0].c;
+        if (cnt >= 3) { refund(); return send(res, 400, { error: 'Уже есть 3 необработанные заявки, дождись выплаты' }); }
+        const nano = Math.round(coins * 1e7 / GRAM_PER_TON);
+        const ins = (await B.batch([["INSERT INTO withdrawals(player,coins,nano,addr,status,created) VALUES(?,?,?,?,'pending',?)", [pl.id, coins, nano, addr, now()]]]))[0];
+        const t0 = now(); void ins; const id = ((await B.batch([['SELECT MAX(id) id FROM withdrawals WHERE player=?', [pl.id]]]))[0].rows[0] || {}).id || null;
+        st.h = [('💸 Вывод · −' + fmtG(coins) + ' Gram (заявка' + (id ? ' #' + id : '') + ')')].concat(st.h || []).slice(0, 40); pl.ver++;
+        await flush(); audit('system', 'withdraw-request', pl.id, { id, coins, addr });
+        tgNotify('💸 Заявка на вывод' + (id ? ' #' + id : '') + '\nИгрок: ' + (pl.name || '') + ' (' + pl.id + ')\nСумма: ' + fmtG(coins) + ' Gram = ' + (nano / 1e9) + ' TON\nАдрес: ' + addr + '\nОплатить и отметить: админка → «Выводы»');
+        return send(res, 200, { ok: true, state: game.pub(st) });
+      } catch (e) { refund(); console.error('withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
+    }
+    if (p === '/api/withdrawals' && req.method === 'GET') {
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      return send(res, 200, (await B.batch([['SELECT id,coins,nano,addr,status,created FROM withdrawals WHERE player=? ORDER BY id DESC LIMIT 10', [u.id]]]))[0].rows);
+    }
     if (req.method === 'GET' && p === '/api/deposit/info') {
       if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
@@ -307,6 +348,15 @@ const server = http.createServer(async (req, res) => {
         if (up.changes !== 1) return send(res, 409, { error: 'занято' });
         await creditPlayer(pl, coins); await B.batch([["UPDATE deposits SET status='credited' WHERE hash=?", [d.hash]]]);
         audit(a.id, 'deposit-assign', pl.id, { hash: d.hash, coins }); return send(res, 200, { ok: true, coins });
+      }
+      if (req.method === 'GET' && route === 'withdrawals') return send(res, 200, { rate: GRAM_PER_TON, list: (await B.batch([['SELECT w.id,w.player,w.coins,w.nano,w.addr,w.status,w.created,w.done,w.note,p.name,p.username FROM withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
+      if (req.method === 'POST' && (m = /^withdrawal\/(\d{1,12})\/(paid|reject)$/.exec(route))) {
+        const b = await readBody(req, 2048), id = +m[1], w = (await B.batch([['SELECT * FROM withdrawals WHERE id=?', [id]]]))[0].rows[0]; if (!w) return send(res, 404, { error: 'нет заявки' });
+        const to = m[2] === 'paid' ? 'paid' : 'rejected', note = String(b.note || '').slice(0, 200);
+        const up = (await B.batch([["UPDATE withdrawals SET status=?, done=?, note=? WHERE id=? AND status='pending'", [to, now(), note, id]]]))[0];
+        if (up.changes !== 1) return send(res, 409, { error: 'уже обработана' });
+        if (to === 'rejected') { const pl = await loadPlayer(w.player); if (pl) await creditPlayer(pl, w.coins, '↩️ Вывод отклонён, возврат'); }
+        audit(a.id, 'withdraw-' + to, w.player, { id, coins: w.coins, note }); return send(res, 200, { ok: true });
       }
       if (req.method === 'GET' && route === 'audit') return send(res, 200, (await B.batch([['SELECT * FROM audit ORDER BY id DESC LIMIT 100', []]]))[0].rows);
       return send(res, 404, { error: 'not found' });

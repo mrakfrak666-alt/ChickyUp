@@ -29,6 +29,7 @@
  var qq=Promise.resolve();
  function applyState(st){if(!st||!window.S)return;Object.keys(st).forEach(function(k){window.S[k]=st[k]});try{window.save()}catch(e){}try{var v=document.getElementById('v-inv');if(v&&v.classList.contains('on')&&window.inv)window.inv()}catch(e){}}
  var seq=0;
+ FANUP_SERVER.apply=applyState;
  FANUP_SERVER.act=function(body,opt){
   var defer=opt&&opt.defer;
   var run=function(){return fetch('/api/act',{method:'POST',headers:hdr({'Content-Type':'application/json'}),body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{s:r.status,j:j}})}).then(function(x){
@@ -108,7 +109,47 @@
    poll=setInterval(function(){if(Date.now()-t0>20*60e3){clearInterval(poll);st.textContent='Платёж пока не найден. Он зачислится сам, как только придёт.';return}
     fetch('/api/rev',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(d){
      if(d&&d.arev>FANUP_SERVER.arev){clearInterval(poll);fetch('/api/state',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(s){if(s.state){try{sessionStorage.setItem('fanup_dep','1')}catch(e){}FANUP_SERVER.raw('playup',JSON.stringify(s.state));location.reload()}})}}).catch(function(){})},4000)}
+  /* вкладки «Пополнить / Вывести» */
+  var kids=[].slice.call(c.children).slice(2),dv=el('div',''),wv=el('div','display:none');kids.forEach(function(k){dv.appendChild(k)});
+  var tabs=el('div','display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0c0d26;border-radius:14px;padding:4px;margin-bottom:14px');
+  function tb(t){var q=el('button','border:0;border-radius:11px;padding:10px;font:700 14px system-ui;cursor:pointer;color:#cfd0f0;background:none',t);return q}
+  var t1=tb('Пополнить'),t2=tb('Вывести');tabs.appendChild(t1);tabs.appendChild(t2);
+  function sel(w){var a=w===1;dv.style.display=a?'block':'none';wv.style.display=a?'none':'block';[[t1,a],[t2,!a]].forEach(function(p){p[0].style.background=p[1]?'linear-gradient(135deg,#ffd23d,#ff9d3d)':'none';p[0].style.color=p[1]?'#1a1033':'#cfd0f0'});if(!a&&!wv.dataset.b){wv.dataset.b=1;buildWd(wv,i)}}
+  t1.onclick=function(){sel(1)};t2.onclick=function(){sel(2)};
+  c.appendChild(tabs);c.appendChild(dv);c.appendChild(wv);sel(1);
   document.body.appendChild(ov);
+ }
+ /* ===== вывод ===== */
+ function buildWd(c,i){
+  var bal=(window.S&&S.b)||0,rate=i.rate,minC=100;
+  var card=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 16px;margin-bottom:10px');
+  var top=el('div','display:flex;justify-content:space-between;align-items:center;margin-bottom:6px');top.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase','Сумма вывода'));
+  var all=el('button','border:0;border-radius:9px;padding:5px 10px;background:#34376a;color:#fff;font:700 12px system-ui;cursor:pointer','Всё');top.appendChild(all);card.appendChild(top);
+  var ir=el('div','display:flex;align-items:baseline;gap:8px'),inp=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:800 34px system-ui;padding:0');inp.type='number';inp.inputMode='decimal';inp.step='any';inp.placeholder='0';ir.appendChild(inp);ir.appendChild(el('div','font:800 18px system-ui;color:#ffd23d','Gram'));card.appendChild(ir);
+  var get=el('div','margin-top:6px;font-weight:700;font-size:14px;color:#6fb1fc');card.appendChild(get);
+  card.appendChild(el('div','margin-top:4px;font-size:12px;color:#9a9bd0','Доступно: '+(Math.floor(bal)/100).toFixed(2).replace('.',',')+' Gram · минимум 1 Gram'));c.appendChild(card);
+  var ac=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px 16px;margin-bottom:12px');ac.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Адрес TON-кошелька'));
+  var ad=el('input','width:100%;box-sizing:border-box;background:none;border:0;outline:0;color:#fff;font:600 14px ui-monospace,monospace;padding:4px 0');ad.placeholder='UQ… или EQ…';ad.autocapitalize='off';ad.spellcheck=false;try{ad.value=localStorage.getItem('fanup_wa')||''}catch(e){}ac.appendChild(ad);c.appendChild(ac);
+  var go=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#1a1033;background:linear-gradient(135deg,#ffd23d,#ff9d3d);box-shadow:0 8px 24px rgba(255,157,61,.35);cursor:pointer;margin-bottom:8px','Вывести');c.appendChild(go);
+  var msg=el('div','text-align:center;font-size:14px;min-height:20px;margin-bottom:6px;color:#9a9bd0');c.appendChild(msg);
+  c.appendChild(el('div','color:#9a9bd0;font-size:12px;line-height:1.45;margin-bottom:12px','Заявки обрабатываются вручную, обычно в течение нескольких часов. Проверь адрес: перевод на неверный адрес вернуть нельзя. Комиссию сети оплачиваем мы.'));
+  var hl=el('div','');c.appendChild(hl);
+  function coins(){var v=parseFloat(String(inp.value).replace(',','.'));return isFinite(v)?Math.round(v*100):0}
+  var okAd=function(a){return /^0:[0-9a-fA-F]{64}$/.test(a)||/^[A-Za-z0-9_-]{48}$/.test(a)};
+  function upd(){var n=coins();get.textContent=n>=minC?('≈ '+(n/100/rate).toFixed(3).replace('.',',')+' TON'):'';pend=0;go.textContent='Вывести'}
+  var pend=0;inp.oninput=upd;ad.oninput=function(){pend=0;go.textContent='Вывести'};
+  all.onclick=function(){inp.value=(Math.floor((window.S&&S.b)||0)/100).toString();upd()};
+  go.onclick=function(){var n=coins(),a=ad.value.trim();msg.style.color='#ff9d9d';
+   if(n<minC){msg.textContent='Минимум для вывода — 1 Gram';return}if(n>((window.S&&S.b)||0)){msg.textContent='Не хватает Gram';return}if(!okAd(a)){msg.textContent='Проверь адрес кошелька';return}
+   if(!pend){pend=1;msg.style.color='#ffd23d';msg.textContent='Проверь адрес ещё раз и нажми «Подтвердить»';go.textContent='Подтвердить: '+(n/100).toFixed(2).replace('.',',')+' Gram';return}
+   go.disabled=true;msg.style.color='#9a9bd0';msg.textContent='Отправляем заявку…';
+   fetch('/api/withdraw',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({coins:n,addr:a})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){go.disabled=false;pend=0;go.textContent='Вывести';
+    if(x.s!==200){msg.style.color='#ff9d9d';msg.textContent=x.j.error||'Ошибка';return}
+    try{localStorage.setItem('fanup_wa',a)}catch(e){}try{FANUP_SERVER.apply(x.j.state)}catch(e){}inp.value='';upd();msg.style.color='#3ddc84';msg.textContent='✅ Заявка отправлена. Монеты списаны, ждём выплату';hist()}).catch(function(){go.disabled=false;msg.style.color='#ff9d9d';msg.textContent='Нет связи, попробуй ещё раз'})};
+  function hist(){fetch('/api/withdrawals',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(l){if(!l||!l.length){hl.innerHTML='';return}hl.innerHTML='';hl.appendChild(el('div','font-weight:700;margin-bottom:6px','Мои выводы'));
+    var S2={pending:['⏳ ждёт выплаты','#ffd23d'],paid:['✅ выплачено','#3ddc84'],rejected:['↩️ отклонён, монеты возвращены','#9a9bd0']};
+    l.forEach(function(x){var r=el('div','display:flex;justify-content:space-between;gap:8px;background:#0c0d26;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:13px');r.appendChild(el('span','','#'+x.id+' · '+(x.coins/100).toFixed(2).replace('.',',')+' Gram'));var s=S2[x.status]||[x.status,'#9a9bd0'];r.appendChild(el('span','color:'+s[1]+';text-align:right',s[0]));hl.appendChild(r)})}).catch(function(){})}
+  hist();upd();
  }
  if(document.readyState==='complete')setTimeout(init,500);else addEventListener('load',function(){setTimeout(init,500)});
 })();
