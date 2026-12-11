@@ -35,9 +35,16 @@ function keepPd(st) { const k = st.pd; if (k == null) return; st.pd = null; addG
 /* статистика профиля: оборот, число игр, победы, лучший выигрыш, любимая игра */
 function rec(st, game, bet, pay) {
   const s = st.stats && typeof st.stats === 'object' ? st.stats : (st.stats = {});
-  s.n = (s.n || 0) + 1; s.t = (s.t || 0) + bet; s.gm = s.gm || {}; s.gm[game] = (s.gm[game] || 0) + 1;
-  if (pay > bet) s.w = (s.w || 0) + 1;
-  if (pay > 0 && pay > ((s.bw && s.bw.v) || 0)) s.bw = { v: pay, g: game, x: bet ? Math.round(pay / bet * 100) / 100 : 0 };
+  bet = Math.max(0, Math.round(bet || 0)); pay = Math.max(0, Math.round(pay || 0));
+  s.n = (s.n || 0) + 1; s.t = (s.t || 0) + bet; s.p = (s.p || 0) + pay; s.gm = s.gm || {}; s.gm[game] = (s.gm[game] || 0) + 1;
+  s.gt = s.gt || {}; const g = s.gt[game] || (s.gt[game] = [0, 0]); g[0] += bet; g[1] += pay;
+  if (!s.f) s.f = Date.now();
+  if (bet > (s.mb || 0)) s.mb = bet;
+  if (pay > bet) { s.w = (s.w || 0) + 1; s.cs = (s.cs || 0) + 1; if (s.cs > (s.bs || 0)) s.bs = s.cs; } else s.cs = 0;
+  const x = bet ? Math.round(pay / bet * 100) / 100 : 0;
+  if (x > ((s.xm && s.xm.x) || 0)) s.xm = { x, g: game };
+  if (pay > 0 && pay > ((s.bw && s.bw.v) || 0)) s.bw = { v: pay, g: game, x };
+  s.l = [[game, bet, pay, Date.now()]].concat(Array.isArray(s.l) ? s.l : []).slice(0, 12);
 }
 const isIdx = k => Number.isInteger(k) && k >= 0 && k < NF.length;
 

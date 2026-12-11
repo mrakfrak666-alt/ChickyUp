@@ -285,6 +285,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, state: game.pub(st) });
       } catch (e) { refund(); console.error('withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
     }
+    if (p === '/api/wallet' && req.method === 'GET') {
+      if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const r = await B.batch([["SELECT coins,ts,created FROM deposits WHERE player=? AND status='credited' ORDER BY created DESC LIMIT 10", [u.id]], ['SELECT id,coins,status,created FROM withdrawals WHERE player=? ORDER BY id DESC LIMIT 10', [u.id]], ["SELECT COALESCE(SUM(coins),0) d FROM deposits WHERE player=? AND status='credited'", [u.id]], ["SELECT COALESCE(SUM(coins),0) w FROM withdrawals WHERE player=? AND status='paid'", [u.id]], ['SELECT created FROM players WHERE id=?', [u.id]]]);
+      return send(res, 200, { dep: r[0].rows, wd: r[1].rows, sumDep: Number(r[2].rows[0].d) || 0, sumWd: Number(r[3].rows[0].w) || 0, since: (r[4].rows[0] || {}).created || null });
+    }
     if (p === '/api/withdrawals' && req.method === 'GET') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
       return send(res, 200, (await B.batch([['SELECT id,coins,nano,addr,status,created FROM withdrawals WHERE player=? ORDER BY id DESC LIMIT 10', [u.id]]]))[0].rows);

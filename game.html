@@ -715,11 +715,12 @@ nav button{font-size:11px;padding:8px 2px}nav button b{display:block;font-size:2
 </section>
 <section class="view" id="v-inv"><h2>Инвентарь</h2><div id="invl"></div></section>
 <section class="view" id="v-rating"><h2>Рейтинг</h2><div id="ratl"></div></section>
+<section class="view" id="v-prof"></section>
 </main>
 <div id="upk"><div class="upks"><div class="upkh"><b id="upkt"></b><button type="button" id="upkx">×</button></div><div id="upkl"></div></div></div>
 <div id="toast" onclick="this.style.display='none'"></div>
 <nav>
-<button data-t="inv"><b>📦</b>Инвентарь</button><button data-t="games" class="on"><b>🏠</b>Главная</button><button data-t="rating"><b>🏆</b>Рейтинг</button>
+<button data-t="inv"><b>📦</b>Инвентарь</button><button data-t="games" class="on"><b>🏠</b>Главная</button><button data-t="rating"><b>🏆</b>Рейтинг</button><button data-t="prof"><b>👤</b>Профиль</button>
 </nav>
 <script>
 var S={b:0,tc:0,tb:0,cd:{},bn:0};
@@ -2229,7 +2230,7 @@ Object.keys(A).forEach(function(b){var ban=document.querySelector('#v-games .ban
 })();</script>
 <script>
 /* Режимы, расчёт которых ещё не перенесён на сервер, на сервере закрыты: иначе через них можно было бы накрутить баланс. */
-(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={games:1,cases:1,case:1,inv:1,rating:1,up:1,slot:1,bonus:1,dice:1,mines:1,bunny:1,race:1,rocket:1,jp:1,pvp:1,cb:1},t0=window.tab;
+(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={prof:1,games:1,cases:1,case:1,inv:1,rating:1,up:1,slot:1,bonus:1,dice:1,mines:1,bunny:1,race:1,rocket:1,jp:1,pvp:1,cb:1},t0=window.tab;
 window.tab=function(t){if(!OPEN[t]){try{toast('🔒 Режим временно закрыт: переносим расчёты на сервер. Скоро вернётся!')}catch(e){}return}t0(t)};})();
 </script>
 </body></html>
