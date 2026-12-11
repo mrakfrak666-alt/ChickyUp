@@ -43,8 +43,14 @@ function rec(st, game, bet, pay) {
   if (pay > bet) { s.w = (s.w || 0) + 1; s.cs = (s.cs || 0) + 1; if (s.cs > (s.bs || 0)) s.bs = s.cs; } else s.cs = 0;
   const x = bet ? Math.round(pay / bet * 100) / 100 : 0;
   if (x > ((s.xm && s.xm.x) || 0)) s.xm = { x, g: game };
-  if (pay > 0 && pay > ((s.bw && s.bw.v) || 0)) s.bw = { v: pay, g: game, x };
+  if (pay > bet && pay > ((s.bw && s.bw.v) || 0)) s.bw = { v: pay, g: game, x }; /* лучший выигрыш — только игры, где выплата больше ставки */
   s.l = [[game, bet, pay, Date.now()]].concat(Array.isArray(s.l) ? s.l : []).slice(0, 12);
+  /* по дням (UTC) — для статистики «за 30 дней» в профиле; храним последние 31 день */
+  if (!s.d || typeof s.d !== 'object' || Array.isArray(s.d)) s.d = {};
+  const dk = new Date().toISOString().slice(0, 10), d = s.d[dk] || (s.d[dk] = { n: 0, t: 0, p: 0, w: 0, gm: {} });
+  d.n++; d.t += bet; d.p += pay; if (pay > bet) d.w++; d.gm[game] = (d.gm[game] || 0) + 1;
+  if (pay > bet && pay > ((d.bw && d.bw.v) || 0)) d.bw = { v: pay, g: game, x };
+  const dks = Object.keys(s.d); if (dks.length > 31) { dks.sort(); for (const k of dks.slice(0, dks.length - 31)) delete s.d[k]; }
 }
 const isIdx = k => Number.isInteger(k) && k >= 0 && k < NF.length;
 
