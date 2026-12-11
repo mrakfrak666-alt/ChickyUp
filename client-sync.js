@@ -424,7 +424,10 @@
   var bg=document.getElementById('bgfx');if(bg&&bg.parentNode)bg.parentNode.insertBefore(cv,bg.nextSibling);else document.body.insertBefore(cv,document.body.firstChild);
   cx=cv.getContext('2d');size();for(var i=0;i<N;i++)P.push(mk(true));start();
   addEventListener('resize',function(){var ow=W;size();P.forEach(function(p){p.x=p.x/ow*W})});
-  document.addEventListener('visibilitychange',function(){document.hidden?stop():start()});
+  var OKV={'v-games':1,'v-cases':1,'v-inv':1,'v-rating':1,'v-prof':1,'v-bonus':1},shown=true;cv.style.transition='opacity .35s';
+  function gate(){var v=document.querySelector('.view.on'),ok=!!(v&&OKV[v.id]);if(ok===shown)return;shown=ok;cv.style.opacity=ok?'1':'0';if(ok&&!document.hidden)start();else if(!ok)setTimeout(function(){if(!shown)stop()},400)}
+  setInterval(gate,250);
+  document.addEventListener('visibilitychange',function(){document.hidden?stop():(shown&&start())});
  };
  img.src=SRC;
 })();
