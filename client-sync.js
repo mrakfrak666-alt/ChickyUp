@@ -96,9 +96,10 @@
   pay.onclick=function(){if(!ok())return;link(url('https://app.tonkeeper.com/'));wait()};
   pay2.onclick=function(){if(!ok())return;location.href=url('ton://');wait()};
   /* вручную: свёрнуто */
-  var man=el('div','border-top:1px solid rgba(255,255,255,.08);padding-top:10px');
-  var mh=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;color:#cfd0f0;font:700 14px system-ui;padding:6px 0;cursor:pointer','');mh.appendChild(el('span','','Перевести вручную'));var ar=el('span','transition:transform .2s;color:#9a9bd0','▾');mh.appendChild(ar);man.appendChild(mh);
-  var mb=el('div','display:none;padding-top:8px');man.appendChild(mb);
+  var man=el('div','');
+  var mh=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(106,92,255,.16);border:1px solid rgba(138,128,255,.55);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
+  var ml=el('span','display:flex;align-items:center;gap:10px');ml.appendChild(el('span','font-size:20px','✍️'));ml.appendChild(el('span','','Перевести вручную'));mh.appendChild(ml);var ar=el('span','transition:transform .2s;color:#b9b3ff;font-size:16px','▾');mh.appendChild(ar);man.appendChild(mh);
+  var mb=el('div','display:none;padding-top:10px');man.appendChild(mb);
   mh.onclick=function(){var o=mb.style.display!=='none';mb.style.display=o?'none':'block';ar.style.transform=o?'':'rotate(180deg)'};
   function field(lbl,val){var f=el('div','margin-bottom:8px;background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px');f.appendChild(el('div','color:#9a9bd0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px',lbl));var r=el('div','display:flex;gap:10px;align-items:center');r.appendChild(el('div','flex:1;min-width:0;word-break:break-all;font:600 13px/1.35 ui-monospace,monospace',val));var k=el('button','border:0;border-radius:10px;padding:9px 12px;background:#34376a;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none','Копировать');k.onclick=function(){copy(val,k)};r.appendChild(k);f.appendChild(r);mb.appendChild(f)}
   field('Адрес',i.address);field('Комментарий',i.comment);
