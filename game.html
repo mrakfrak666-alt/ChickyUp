@@ -772,15 +772,23 @@ var TASKS=[['Открой 3 кейса','tc',3,200],['Сыграй 3 раза в
 function tasks(){if(!$('tasklist'))return;$('tasklist').innerHTML=TASKS.map(function(t,i){var d=Math.min(S[t[1]],t[2]),done=S.cd[i];return '<div class="card task"><div style="text-align:left"><b>'+t[0]+'</b><br><small style="color:var(--mut)">'+d+'/'+t[2]+' · награда '+fmt(t[3])+' Gram</small></div><button '+(done||d<t[2]?'disabled':'')+' onclick="claim('+i+')">'+(done?'Готово':'Забрать')+'</button></div>'}).join('')}
 function claim(i){if(S.cd[i])return;S.cd[i]=1;S.b+=TASKS[i][3];save();window.SV&&window.SV({a:'claim',i:i})}
 function daily(){if(Date.now()-S.bn<86400000)return;S.bn=Date.now();S.b+=500;save()}
-var bp=0,bm=1,bact=false,bbt=0,BN=20,ch='r',PR={r:[0.8,1.145],h:[0.65,1.39]};
+var bbusy=false,bAuto=null,bp=0,bm=1,bact=false,bbt=0,BN=20,ch='r',PR={r:[0.8,1.145],h:[0.65,1.39]};
 function ani(t){var r=t=='r',c=r?'#f2f2f7':'#b98655',e=r?11:17;return '<svg viewBox="0 0 60 60"><circle cx="12" cy="40" r="5" fill="#fff"/><ellipse cx="29" cy="'+(r?42:40)+'" rx="18" ry="'+(r?14:11)+'" fill="'+c+'"/><ellipse cx="21" cy="52" rx="9" ry="4" fill="'+c+'"/><ellipse cx="35" cy="'+(e+1)+'" rx="3.5" ry="'+e+'" fill="'+c+'"/><ellipse cx="43" cy="'+(e+1)+'" rx="3.5" ry="'+e+'" fill="'+c+'"/><ellipse cx="35" cy="'+(e+2)+'" rx="1.5" ry="'+(e-4)+'" fill="#f4a6b8"/><ellipse cx="43" cy="'+(e+2)+'" rx="1.5" ry="'+(e-4)+'" fill="#f4a6b8"/><circle cx="40" cy="29" r="10" fill="'+c+'"/><circle cx="43" cy="27" r="1.8" fill="#222"/><circle cx="49" cy="31" r="1.6" fill="#f4a6b8"/></svg>'}
 function pickCh(c){if(bact)return;ch=c;document.querySelectorAll('.pk').forEach(function(x){x.classList.toggle('sel',x.dataset.c==c)});btr()}
 function btr(w){var h='';for(var i=0;i<=BN;i++){var x=i==bp?(w?'<span style="font-size:44px">🐺</span>':ani(ch)):(i<bp?'🌿':(i==BN?'🏁':'🌲'));h+='<div class="bc'+(i==bp?' on':'')+'">'+x+'</div>'}var t=$('btrack');t.innerHTML=h;t.scrollLeft=Math.max(0,bp*58-t.clientWidth/2+29)}
 function bUi(){document.querySelectorAll('.pk').forEach(function(x){x.style.pointerEvents=bact?'none':''});$('btnGo').style.display=bact?'none':'';$('btnJump').style.display=bact?'':'none';$('btnCash').style.display=bact?'':'none';$('btnCash').disabled=bp==0}
 function bShow(){$('bmult').textContent=bm.toFixed(2)+'x';$('bmult').style.color=''}
-function bStart(){bbt=gin('bbet');if(!(bbt>=10)){$('bres').textContent='Минимальная ставка 0,1 Gram';return}if(bbt>S.b){$('bres').textContent='Не хватает Gram';return}S.b-=bbt;S.tb++;save();bact=true;bp=0;bm=1;$('bres').textContent='';btr();bShow();bUi()}
+function bStart(cb){if(typeof cb!='function')cb=null;var a=gin('bbet');if(!(a>=10)){$('bres').textContent='Минимальная ставка 0,1 Gram';return}if(a>S.b){$('bres').textContent='Не хватает Gram';return}
+ function go(){bact=true;bp=0;bm=1;$('bres').textContent='';btr();bShow();bUi();if(cb)cb()}
+ if((window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){if(bact||bbusy)return;bbusy=true;FANUP_SERVER.act({a:'bstart',bet:a,ch:ch}).then(function(){bbusy=false;bbt=a;go()}).catch(function(e){bbusy=false;$('bres').textContent=(e&&e.message)||'Ошибка'});return}
+ bbt=a;S.b-=bbt;S.tb++;save();go()}
 function bJump(){if(!bact)return;if(Math.random()<PR[ch][0]){bp++;bm*=PR[ch][1];btr();bShow();bUi();if(bp>=BN)bCash()}else{bact=false;btr(true);$('bmult').style.color='var(--bad)';$('bres').textContent='🐺 Волк поймал зайчика! Ставка сгорела';bUi()}}
-function bCash(){if(!bact)return;bact=false;var w=Math.floor(bbt*bm);S.b+=w;save();FXW('🐰 Зайчик',w,bbt,null,'🐰');$('bres').textContent='Зайчик убежал! +'+fmt(w)+' Gram';bUi()}
+function bDone(w,cb){bact=false;FXW('🐰 Зайчик',w,bbt,null,'🐰');$('bres').textContent='Зайчик убежал! +'+fmt(w)+' Gram';bUi();if(cb)cb()}
+function bCash(cb){if(typeof cb!='function')cb=null;if(!bact)return;
+ if(bAuto!=null){var w0=bAuto;bAuto=null;bDone(w0,cb);return}
+ if((window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){if(bbusy)return;bbusy=true;FANUP_SERVER.act({a:'bcash'}).then(function(x){bbusy=false;bDone(x.res.w,cb)}).catch(function(e){bbusy=false;$('bres').textContent=(e&&e.message)||'Ошибка'});return}
+ bact=false;var w=Math.floor(bbt*bm);S.b+=w;save();FXW('🐰 Зайчик',w,bbt,null,'🐰');$('bres').textContent='Зайчик убежал! +'+fmt(w)+' Gram';bUi();if(cb)cb()}
+if(window.FANUP_SERVER&&FANUP_SERVER.ok&&S.bu){bbt=S.bu.b;ch=S.bu.ch;bp=S.bu.p;bm=S.bu.m;bact=true}
 $('pr').innerHTML=ani('r');$('ph').innerHTML=ani('h');btr();bUi();
 /* Зайчик: 3D-вид сзади */
 (function(){
@@ -795,10 +803,13 @@ function ez(v){return v<.5?2*v*v:1-Math.pow(-2*v+2,2)/2}
 function vg(c){var e=$('bvg');e.className='vg';void e.offsetWidth;e.className='vg '+c}
 function puff(x,y,n,c,sp,gr){for(var q=0;q<n;q++){var a=R()*6.283,v=R()*sp;P.push({x:x,y:y,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.6-sp*.3,l:.6+R()*.6,m:1.2,c:c,s:2+R()*3,g:gr})}}
 window.btr=function(){};
-window.bJump=function(){if(!bact||an||wf>=0)return;an={t:0,ok:Math.random()<PR[ch][0],f:0};$('btnJump').disabled=true;$('btnCash').disabled=true};
+window.bJump=function(){if(!bact||an||wf>=0||bbusy)return;$('btnJump').disabled=true;$('btnCash').disabled=true;
+ if((window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){bbusy=true;FANUP_SERVER.act({a:'bjump'},{defer:1}).then(function(x){bbusy=false;window.__bC=x.commit;if(x.res.cash)bAuto=x.res.w;an={t:0,ok:!!(x.res.ok||x.res.cash),f:0}}).catch(function(e){bbusy=false;$('btnJump').disabled=false;$('btnCash').disabled=bp==0;$('bres').textContent=(e&&e.message)||'Ошибка'});return}
+ an={t:0,ok:Math.random()<PR[ch][0],f:0}};
+function bcm(){var f=window.__bC;window.__bC=null;if(f)f()}
 var oc=window.bCash,os=window.bStart;
-window.bCash=function(){if(!bact||an)return;oc();vg('ok');cheer=1.5;var cs=['#3ddc84','#ffd23d','#ff5d9c','#6fb1fc'];for(var q=0;q<50;q++)P.push({x:W/2+(R()-.5)*W*.6,y:-10,vx:(R()-.5)*60,vy:60+R()*120,l:2.2,m:2.2,c:cs[q%4],s:3,g:160})};
-window.bStart=function(){os();if(bact){cam=0;an=null;wf=-1;ld=0;cheer=0;$('bvg').className='vg';$('btnJump').disabled=false}};
+window.bCash=function(){if(!bact||an||bbusy)return;oc(function(){vg('ok');cheer=1.5;var cs=['#3ddc84','#ffd23d','#ff5d9c','#6fb1fc'];for(var q=0;q<50;q++)P.push({x:W/2+(R()-.5)*W*.6,y:-10,vx:(R()-.5)*60,vy:60+R()*120,l:2.2,m:2.2,c:cs[q%4],s:3,g:160})})};
+window.bStart=function(){os(function(){cam=0;an=null;wf=-1;ld=0;cheer=0;$('bvg').className='vg';$('btnJump').disabled=false})};
 function pine(x,y,h){var w=h*.42;g.fillStyle='#3a2616';g.fillRect(x-w*.07,y-h*.12,w*.14,h*.12);for(var q=0;q<3;q++){var yy=y-h*.1-q*h*.27,ww=w*(1-q*.22);g.fillStyle=q%2?'#134a30':'#0f3d28';tri(x,yy-h*.4,x+ww/2,yy,x-ww/2,yy);g.fillStyle='rgba(150,190,255,.18)';tri(x,yy-h*.4,x+ww/2,yy,x+ww*.1,yy)}}
 function tile(i,s,y){var rx=W*.27*s,ry=rx*.27,q;g.fillStyle='rgba(0,0,0,.35)';E(W/2,y+ry*1.35,rx*1.04,ry*.9);g.fillStyle='#3b2a1f';E(W/2,y+ry*.8,rx,ry);var tg=g.createRadialGradient(W/2,y-ry*.3,2,W/2,y,rx);tg.addColorStop(0,i==0?'#6a7ad0':'#6ccb52');tg.addColorStop(1,i==0?'#2a3a8a':'#2b7a3a');g.fillStyle=tg;E(W/2,y,rx,ry);g.strokeStyle='rgba(190,255,170,.35)';g.lineWidth=Math.max(1,2*s);g.beginPath();g.ellipse(W/2,y,rx,ry,0,Math.PI*1.05,Math.PI*1.95);g.stroke();
 for(q=0;q<8;q++){var a=sr(i,q)*6.283,tx=W/2+Math.cos(a)*rx*.8*sr(i,q+9),ty=y+Math.sin(a)*ry*.7*sr(i,q+9);g.strokeStyle='#8be06a';g.lineWidth=Math.max(1,1.5*s);g.beginPath();g.moveTo(tx,ty);g.lineTo(tx-3*s,ty-9*s);g.moveTo(tx,ty);g.lineTo(tx+3*s,ty-8*s);g.stroke()}
@@ -814,10 +825,10 @@ g.globalCompositeOperation='lighter';for(s=-1;s<2;s+=2){var rg=g.createRadialGra
 for(s=-1;s<2;s+=2){g.save();g.translate(s*15,-120);g.rotate(-s*.35);g.fillStyle='#ffe14a';E(0,0,7,3.6);g.fillStyle='#111';E(0,0,1.6,3.4);g.restore()}g.strokeStyle='#2a2d3f';g.lineWidth=4;g.beginPath();g.moveTo(-26,-134);g.lineTo(-8,-124);g.moveTo(26,-134);g.lineTo(8,-124);g.stroke();g.restore()}
 function fr(ts){requestAnimationFrame(fr);var dt=Math.min(.05,(ts-last)/1000)||.016;last=ts;if(!cv.clientWidth||document.hidden)return;if(W!=cv.clientWidth||H!=cv.clientHeight){dp=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dp;cv.height=H*dp}
 var hz=H*.34,yb=H*.82,sc=H/340,hop=0,sx=1,sy=1,rot=0,al=1,i,q;function pj(r){var s=1/(1+r*.55);return{s:s,y:hz+(yb-hz)*s}}
-if(an){an.t+=dt/.72;var u=an.t;if(an.ok){var a1=cl((u-.12)/.8);cam=bp+ez(a1);hop=Math.sin(Math.PI*a1)*H*.2;sy=u<.12?1-1.2*u:u>.9?.86+(u-.9)*1.4:1+.1*Math.sin(Math.PI*a1);sx=1/sy;if(u>=.92&&!an.f){an.f=1;puff(W/2,yb,16,'#e8dcc0',90,200);for(q=0;q<10;q++)P.push({x:W/2+(R()-.5)*120,y:yb-R()*60,vx:(R()-.5)*50,vy:20,l:1.2,m:1.2,c:'#7be06a',s:3,g:60});vg('ok')}if(u>=1){an=null;bp++;bm*=PR[ch][1];bShow();bUi();$('btnJump').disabled=false;if(bp>=BN)bCash()}}
+if(an){an.t+=dt/.72;var u=an.t;if(an.ok){var a1=cl((u-.12)/.8);cam=bp+ez(a1);hop=Math.sin(Math.PI*a1)*H*.2;sy=u<.12?1-1.2*u:u>.9?.86+(u-.9)*1.4:1+.1*Math.sin(Math.PI*a1);sx=1/sy;if(u>=.92&&!an.f){an.f=1;puff(W/2,yb,16,'#e8dcc0',90,200);for(q=0;q<10;q++)P.push({x:W/2+(R()-.5)*120,y:yb-R()*60,vx:(R()-.5)*50,vy:20,l:1.2,m:1.2,c:'#7be06a',s:3,g:60});vg('ok')}if(u>=1){an=null;bp++;bm*=PR[ch][1];bcm();bShow();bUi();$('btnJump').disabled=false;if(bp>=BN)bCash()}}
 else{var uu=Math.min(u,.5);cam=bp+.35*ez(cl((uu-.12)/.38));hop=Math.sin(Math.PI*cl((uu-.12)/.8))*H*.2;sy=uu<.12?1-1.2*uu:1.06;sx=1/sy;if(u>=.5&&wf<0){wf=0;ld=0;shk=1;var p0=pj(bp+1-cam);puff(W/2,p0.y,44,'#6b4a2a',260,320);puff(W/2,p0.y,14,'#7be06a',200,200)}}}
 if(!an)cam+=(bp-cam)*Math.min(1,dt*8);
-if(wf>=0){wf+=dt;var kn=cl((wf-.4)/.9);if(an){hop=hop*(1-kn);rot=-kn*3.2;al=1-kn;if(!ld&&wf>.45){ld=1;shk=1.3;vg('bad')}if(wf>=1.9){bact=false;an=null;$('bmult').style.color='var(--bad)';$('bres').textContent='🐺 Волк поймал зайчика! Ставка сгорела';bUi();$('btnJump').disabled=false}}else al=0}
+if(wf>=0){wf+=dt;var kn=cl((wf-.4)/.9);if(an){hop=hop*(1-kn);rot=-kn*3.2;al=1-kn;if(!ld&&wf>.45){ld=1;shk=1.3;vg('bad')}if(wf>=1.9){bact=false;an=null;bcm();$('bmult').style.color='var(--bad)';$('bres').textContent='🐺 Волк поймал зайчика! Ставка сгорела';bUi();$('btnJump').disabled=false}}else al=0}
 if(cheer>0){cheer-=dt;hop=Math.abs(Math.sin(ts/170))*H*.07}
 shk=Math.max(0,shk-dt*2);g.setTransform(dp,0,0,dp,0,0);
 var sg=g.createLinearGradient(0,0,0,hz+20);sg.addColorStop(0,'#05061f');sg.addColorStop(.6,'#1b1650');sg.addColorStop(1,'#5a2f7a');g.fillStyle=sg;g.fillRect(0,0,W,H);g.save();g.translate((R()-.5)*shk*14,(R()-.5)*shk*14);
@@ -1471,11 +1482,14 @@ function idle(){if(busy)return;draw(balls.map(function(b){return [b.x,b.y+(calm?
 function pay(bl){if(bl.w){var w=Math.floor(bl.b*(bl.m||2.7));S.b+=w;FXW('🏁 Гонка шариков',w,bl.b,null,'🏁');(S.h=S.h||[]).unshift('🏁 Гонка шариков · выигрыш +'+fmt(w)+' Gram');S.h=S.h.slice(0,40)}}
 window.rcBet=function(n){if(busy)return;$('rcbet').value=n;layout()};
 $('rcbet').addEventListener('input',function(){if(!busy)layout()});
-window.rcGo=function(){if(busy)return;var bet=gin('rcbet'),r=$('rcres');r.className='res';
+window.rcGo=function(SR){if(busy)return;if(SR&&SR.type)SR=undefined;var bet=gin('rcbet'),r=$('rcres');r.className='res';
  if(!(bet>=10)){r.textContent='Минимальная ставка 0,1 Gram';return}
  if(bet>S.b){r.textContent='Не хватает Gram';return}
- layout();busy=true;S.b-=bet;S.tb++;var m=mult(mine()),s=sim(),won=!balls[s.win].o;
- S.bl={b:bet,w:won?1:0,m:m};save();r.textContent='';$('rcgo').disabled=true;cvs.scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(SR===undefined&&(window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){busy=true;$('rcgo').disabled=true;FANUP_SERVER.act({a:'race',bet:bet},{defer:1}).then(function(x){busy=false;window.__rcC=x.commit;window.rcGo(x.res)}).catch(function(e){busy=false;$('rcgo').disabled=false;r.textContent=(e&&e.message)||'Ошибка'});return}
+ if(SR){bots=SR.bots.slice()}
+ layout();busy=true;if(!SR){S.b-=bet;S.tb++}var m=mult(mine()),s=sim(),won;
+ if(SR){var wi=s.win,wantMine=!!SR.won;if((balls[wi].o===0)!==wantMine){var cand=[];balls.forEach(function(b,q){if((b.o===0)===wantMine)cand.push(q)});var q2=cand[Math.floor(Math.random()*cand.length)],t0=balls[wi].o;balls[wi].o=balls[q2].o;balls[q2].o=t0}won=wantMine}else{won=!balls[s.win].o;
+ S.bl={b:bet,w:won?1:0,m:m};save()}r.textContent='';$('rcgo').disabled=true;cvs.scrollIntoView({behavior:'smooth',block:'nearest'});
  var f=0,cam=0,last=performance.now(),t0=last,fin=0,conf=[];
  (function loop(){var now=performance.now(),d=Math.min(.05,(now-last)/1000);last=now;
   if(now-t0<2100){draw(s.fr[0],0,null,String(3-Math.floor((now-t0)/700)),-1);return requestAnimationFrame(loop)}
@@ -1487,7 +1501,7 @@ window.rcGo=function(){if(busy)return;var bet=gin('rcbet'),r=$('rcres');r.classN
   if(f>=s.end&&!fin){fin=now;done();if(won&&!calm)for(k=0;k<140;k++)conf.push({x:CW/2,y:CH/2,vx:rr(-6,6),vy:rr(-9,2),c:C[k%3]})}
   draw(pos,cam,fin?null:s.fr[Math.max(0,i-6)],fin?(won?'Победа!':'Победил бот'):slow?'Финиш!':'',fin?s.win:-1,conf);
   if(!fin||now-fin<2600)requestAnimationFrame(loop);else{busy=false;$('rcgo').disabled=false;newRound()}})();
- function done(){var bl=S.bl;if(!bl)return;S.bl=null;pay(bl);save();
+ function done(){if(SR){if(window.__rcC){var cc=window.__rcC;window.__rcC=null;cc()}if(won)FXW('🏁 Гонка шариков',Math.floor(bet*m),bet,null,'🏁')}else{var bl=S.bl;if(!bl)return;S.bl=null;pay(bl);save()}
   if(won){r.className='res ok';r.textContent='🏆 Твой шарик первый! +'+fmt(Math.floor(bet*m))+' Gram';try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}}
   else r.textContent='Первым финишировал '+names[balls[s.win].o-1]+'. Ставка сгорела'}};
 newRound();
@@ -1831,9 +1845,16 @@ window.mnBtn=function(){if(lock)return;var g=S.mn;if(g){if(g.o.length)cash();ret
  var r=$('mnres'),a=gin('minbet');r.className='res';
  if(!(a>=10)){r.textContent='Минимальная ставка 0,1 Gram';return}
  if(a>S.b){r.textContent='Не хватает Gram';return}
+ if((window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){lock=true;FANUP_SERVER.act({a:'mnstart',bet:a,m:M}).then(function(){lock=false;r.textContent='';draw()}).catch(function(e){lock=false;r.textContent=(e&&e.message)||'Ошибка'});return}
  var p=[];while(p.length<M){var k=Math.floor(Math.random()*N);if(p.indexOf(k)<0)p.push(k)}
  S.b-=a;S.tb++;S.mn={b:a,m:M,p:p,o:[]};save();r.textContent='';draw()};
 window.mnPick=function(i){var g=S.mn;if(!g||lock||g.o.indexOf(i)>=0)return;
+ if((window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){lock=true;var bet=g.b,r=$('mnres');FANUP_SERVER.act({a:'mnpick',i:i}).then(function(x){var R=x.res;
+  if(R.boom){var e=$('mng');chips();bar();grid(R.p,i);e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');try{navigator.vibrate&&navigator.vibrate([80,40,80])}catch(q){}
+   r.className='res';r.textContent='💥 Мина! Ставка сгорела';setTimeout(function(){lock=false},500)}
+  else if(R.cash){lock=false;cashUi(R,bet)}
+  else{lock=false;grid();bar();try{navigator.vibrate&&navigator.vibrate(15)}catch(q){}}
+ }).catch(function(e){lock=false;r.className='res';r.textContent=(e&&e.message)||'Ошибка';draw()});return}
  if(g.p.indexOf(i)<0&&Math.random()<.04){g.p[Math.floor(Math.random()*g.p.length)]=i}
  if(g.p.indexOf(i)>=0){lock=true;var e=$('mng');end();grid(g.p,i);e.classList.remove('shake');void e.offsetWidth;e.classList.add('shake');
   try{navigator.vibrate&&navigator.vibrate([80,40,80])}catch(x){}
@@ -1842,7 +1863,11 @@ window.mnPick=function(i){var g=S.mn;if(!g||lock||g.o.indexOf(i)>=0)return;
  g.o.push(i);save();
  if(g.o.length>=N-g.m){cash();return}
  grid();bar();try{navigator.vibrate&&navigator.vibrate(15)}catch(x){}};
-function cash(){var g=S.mn;if(!g||!g.o.length)return;var x=mult(g.o.length,g.m),w=Math.floor(g.b*x);S.b+=w;end();
+function cashUi(R,bet){chips();bar();grid(R.p);var r=$('mnres');r.className='res ok';r.textContent='💎 Забрал ×'+R.x.toFixed(2)+': +'+fmt(R.w)+' Gram';
+ try{window.FXW&&FXW('💣 Мины ×'+R.x.toFixed(2),R.w,bet,null,'💎')}catch(e){}try{navigator.vibrate&&navigator.vibrate([60,40,120])}catch(e){}}
+function cash(){var g=S.mn;if(!g||!g.o.length||lock)return;
+ if((window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){lock=true;var bet=g.b;FANUP_SERVER.act({a:'mncash'}).then(function(x){lock=false;cashUi(x.res,bet)}).catch(function(e){lock=false;$('mnres').textContent=(e&&e.message)||'Ошибка'});return}
+ var x=mult(g.o.length,g.m),w=Math.floor(g.b*x);S.b+=w;end();
  hist('💎 Мины · ×'+x.toFixed(2)+' · +'+fmt(w)+' Gram');save();grid(g.p);
  var r=$('mnres');r.className='res ok';r.textContent='💎 Забрал ×'+x.toFixed(2)+': +'+fmt(w)+' Gram';
  try{window.FXW&&FXW('💣 Мины ×'+x.toFixed(2),w,g.b,null,'💎')}catch(e){}
@@ -1944,16 +1969,17 @@ $('dcm').addEventListener('input',function(){var v=num(this.value);if(v>=1){var 
 ['dct','dcc','dcm'].forEach(function(id){$(id).addEventListener('blur',function(){draw();keep()})});
 $('dcsw').onclick=function(){if(busy)return;UP=!UP;T=clampT(100-T);draw();keep()};
 $('dcbet').addEventListener('input',function(){draw('x')});
-window.dcGo=function(){if(busy)return;var r=$('dcout'),a=gin('dcbet');r.className='res';
+window.__dcGo=window.dcGo=function(SR){if(busy)return;if(SR&&SR.type)SR=undefined;var r=$('dcout'),a=gin('dcbet');r.className='res';
  if(!(a>=10)){r.textContent='Минимальная ставка 0,1 Gram';return}
  if(a>S.b){r.textContent='Не хватает Gram';return}
- var m=mul(),t=T,up=UP,v=Math.floor(Math.random()*10001)/100,win=up?v>t:v<t,w=win?Math.floor(a*m):0;
- busy=true;S.b-=a;S.tb++;S.b+=w;S.dh=[{v:v,w:win}].concat(S.dh||[]).slice(0,12);
- hist(win?'🎲 Дайсы · '+v.toFixed(2)+' · ×'+m.toFixed(2)+' +'+fmt(w)+' Gram':'🎲 Дайсы · '+v.toFixed(2)+' · ставка '+fmt(a)+' Gram сгорела');save();
+ if(SR===undefined&&(window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act)){busy=true;$('dcgo').disabled=true;FANUP_SERVER.act({a:'dice',bet:a,t:T,up:UP},{defer:1}).then(function(x){busy=false;window.__dcC=x.commit;__dcGo(x.res)}).catch(function(e){busy=false;$('dcgo').disabled=false;r.textContent=(e&&e.message)||'Ошибка'});return}
+ var m=SR?SR.m:mul(),t=T,up=UP,v=SR?SR.v:Math.floor(Math.random()*10001)/100,win=SR?SR.win:(up?v>t:v<t),w=SR?SR.w:(win?Math.floor(a*m):0);
+ busy=true;if(!SR){S.b-=a;S.tb++;S.b+=w;S.dh=[{v:v,w:win}].concat(S.dh||[]).slice(0,12);
+ hist(win?'🎲 Дайсы · '+v.toFixed(2)+' · ×'+m.toFixed(2)+' +'+fmt(w)+' Gram':'🎲 Дайсы · '+v.toFixed(2)+' · ставка '+fmt(a)+' Gram сгорела');save()}
  r.textContent='';$('dcgo').disabled=true;
  var p=$('dcres'),fl=$('dcfl');p.className='dcres';p.style.left='0%';fl.style.width='0%';fl.className='dcfl';$('dcrv').textContent='…';dcRoll(Math.min(6,Math.floor(v/100*6)+1));
  setTimeout(function(){p.className='dcres on';fl.className='dcfl on';var t0=performance.now();(function f(n){var q=Math.min(1,(n-t0)/1100),e=1-Math.pow(1-q,3),x=v*e;$('dcrv').textContent=x.toFixed(2);p.style.left=x+'%';fl.style.width=x+'%';if(q<1)requestAnimationFrame(f);else{
-  $('dcrv').textContent=v.toFixed(2);p.className='dcres on pop '+(win?'w':'l');fl.className='dcfl on '+(win?'w':'l');hd();
+  $('dcrv').textContent=v.toFixed(2);p.className='dcres on pop '+(win?'w':'l');fl.className='dcfl on '+(win?'w':'l');if(window.__dcC){var cc=window.__dcC;window.__dcC=null;cc()}hd();
   if(win){r.className='res ok';r.textContent='🎉 Выпало '+v.toFixed(2)+' — выигрыш +'+fmt(w)+' Gram';try{window.FXW&&FXW('🎲 Дайсы ×'+m.toFixed(2),w,a,null,'🎲')}catch(e){}try{navigator.vibrate&&navigator.vibrate([40,30,90])}catch(e){}}
   else{r.textContent='Выпало '+v.toFixed(2)+' — ставка сгорела';var b=document.querySelector('.dcbox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake')}
   busy=false;$('dcgo').disabled=false}})(t0)},1150)};
@@ -2172,7 +2198,7 @@ Object.keys(A).forEach(function(b){var ban=document.querySelector('#v-games .ban
 })();</script>
 <script>
 /* Режимы, расчёт которых ещё не перенесён на сервер, на сервере закрыты: иначе через них можно было бы накрутить баланс. */
-(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={games:1,cases:1,case:1,inv:1,rating:1,up:1,slot:1,bonus:1},t0=window.tab;
+(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={games:1,cases:1,case:1,inv:1,rating:1,up:1,slot:1,bonus:1,dice:1,mines:1,bunny:1,race:1},t0=window.tab;
 window.tab=function(t){if(!OPEN[t]){try{toast('🔒 Режим временно закрыт: переносим расчёты на сервер. Скоро вернётся!')}catch(e){}return}t0(t)};})();
 </script>
 </body></html>

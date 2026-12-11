@@ -207,7 +207,7 @@ const server = http.createServer(async (req, res) => {
       if (pl.banned) return send(res, 403, { banned: true });
       if (p === '/api/rev') return send(res, 200, { arev: pl.arev });
       if (!pl.state || !pl.state.srv) { pl.state = game.normalize(pl.state); pl.ver++; } /* баланс и подарки хранит только сервер */
-      if (req.method === 'GET') return send(res, 200, { state: pl.state, arev: pl.arev, config: cfgPublic() });
+      if (req.method === 'GET') return send(res, 200, { state: game.pub(pl.state), arev: pl.arev, config: cfgPublic() });
       if (req.method === 'PUT') { /* из браузера баланс, подарки и результаты не принимаются вообще — это просто «я жив» */
         await readBody(req, MAX_STATE + 1024);
         pl.updated = now();
@@ -221,9 +221,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 4096); /* сначала читаем запрос, дальше до записи результата нет пауз: два запроса не перемешаются */
       if (!pl.state || !pl.state.srv) pl.state = game.normalize(pl.state);
       const r = game.act(pl.state, body);
-      if (r.error) return send(res, 400, { error: r.error, state: pl.state });
+      if (r.error) return send(res, 400, { error: r.error, state: game.pub(pl.state) });
       pl.updated = now(); pl.pend++; pl.ver++;
-      return send(res, 200, { state: pl.state, res: r.res });
+      return send(res, 200, { state: game.pub(pl.state), res: r.res });
     }
     if (req.method === 'GET' && p === '/api/deposit/info') {
       if (limited(ip, 60)) return send(res, 429, { error: 'rate' });

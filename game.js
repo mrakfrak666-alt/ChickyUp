@@ -76,6 +76,77 @@ function slot(st, b) {
   return { res: { fin, pay } };
 }
 
+
+/* ---- дайсы ---- */
+const r2 = x => Math.round(x * 100) / 100;
+function dice(st, b) {
+  const a = b.bet, up = b.up === true, T = r2(+b.t);
+  if (!Number.isInteger(a) || a < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (a > st.b) return { error: 'Не хватает Gram' };
+  if (!(T >= 5 && T <= 95)) return { error: 'bad target' };
+  const ch = up ? 100 - T : T, m = Math.max(1.01, Math.floor(92 / ch * 100) / 100);
+  const v = crypto.randomInt(0, 10001) / 100, win = up ? v > T : v < T, w = win ? Math.floor(a * m) : 0;
+  st.b -= a; st.tb++; st.b += w; st.dh = [{ v, w: win }].concat(Array.isArray(st.dh) ? st.dh : []).slice(0, 12);
+  hist(st, win ? '🎲 Дайсы · ' + v.toFixed(2) + ' · ×' + m.toFixed(2) + ' +' + fmt(w) + ' Gram' : '🎲 Дайсы · ' + v.toFixed(2) + ' · ставка ' + fmt(a) + ' Gram сгорела');
+  return { res: { v, win, w, m } };
+}
+
+/* ---- мины (позиции мин знает только сервер: поле _mx в ответ не попадает) ---- */
+const MN = 25, MCH = [1, 3, 5, 10, 15, 20, 24];
+const mprob = (n, m) => { let p = 1; for (let i = 0; i < n; i++) p *= (MN - m - i) / (MN - i); return p; };
+const mmult = (n, m) => n ? Math.floor(.85 / mprob(n, m) * 100) / 100 : 1;
+function mnCash(st) {
+  const g = st.mn, x = mmult(g.o.length, g.m), w = Math.floor(g.b * x), p = st._mx || [];
+  st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
+  return { res: { cash: true, x, w, p } };
+}
+function mines(st, b) {
+  if (b.a === 'mnstart') {
+    if (st.mn) return { error: 'игра уже идёт' }; const a = b.bet, M = b.m;
+    if (!Number.isInteger(a) || a < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (a > st.b) return { error: 'Не хватает Gram' };
+    if (!MCH.includes(M)) return { error: 'bad mines' };
+    const p = []; while (p.length < M) { const k = crypto.randomInt(0, MN); if (!p.includes(k)) p.push(k); }
+    st.b -= a; st.tb++; st.mn = { b: a, m: M, o: [] }; st._mx = p; return { res: {} };
+  }
+  const g = st.mn; if (!g) return { error: 'нет игры' };
+  if (b.a === 'mnpick') {
+    const i = b.i; if (!Number.isInteger(i) || i < 0 || i >= MN || g.o.includes(i)) return { error: 'bad cell' };
+    const p = st._mx;
+    if (!p.includes(i) && rnd() < .04) p[crypto.randomInt(0, p.length)] = i; /* правило игры: иногда безопасная клетка оказывается миной */
+    if (p.includes(i)) { st.mn = null; st._mx = null; hist(st, '💣 Мины · подорвался, ставка ' + fmt(g.b) + ' Gram сгорела'); return { res: { boom: true, p, hit: i } }; }
+    g.o.push(i); if (g.o.length >= MN - g.m) return mnCash(st);
+    return { res: { ok: true } };
+  }
+  if (b.a === 'mncash') { if (!g.o.length) return { error: 'открой клетку' }; return mnCash(st); }
+  return { error: 'bad' };
+}
+
+/* ---- зайчик ---- */
+const BPR = { r: [0.8, 1.145], h: [0.65, 1.39] }, BBN = 20;
+function bunny(st, b) {
+  if (b.a === 'bstart') {
+    if (st.bu) return { error: 'игра уже идёт' }; const a = b.bet, c = b.ch;
+    if (!Number.isInteger(a) || a < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (a > st.b) return { error: 'Не хватает Gram' }; if (!BPR[c]) return { error: 'bad' };
+    st.b -= a; st.tb++; st.bu = { b: a, ch: c, p: 0, m: 1 }; return { res: {} };
+  }
+  const u = st.bu; if (!u) return { error: 'нет игры' };
+  const cash = () => { const w = Math.floor(u.b * u.m); st.b += w; st.bu = null; return { res: { cash: true, w } }; };
+  if (b.a === 'bjump') {
+    if (rnd() < BPR[u.ch][0]) { u.p++; u.m *= BPR[u.ch][1]; if (u.p >= BBN) return cash(); return { res: { ok: true } }; }
+    st.bu = null; return { res: { ok: false } };
+  }
+  if (b.a === 'bcash') { if (!u.p) return { error: 'сделай прыжок' }; return cash(); }
+  return { error: 'bad' };
+}
+
+/* ---- гонка шариков: победителя выбирает сервер, браузер лишь рисует гонку ---- */
+function race(st, b) {
+  const bet = b.bet; if (!Number.isInteger(bet) || bet < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (bet > st.b) return { error: 'Не хватает Gram' };
+  const n = Math.max(1, Math.min(30, Math.floor(bet / 100))), bots = [4 + crypto.randomInt(0, 7), 4 + crypto.randomInt(0, 7)], tot = n + bots[0] + bots[1];
+  const m = Math.floor(tot / n * 85) / 100, won = rnd() < n / tot;
+  st.b -= bet; st.tb++; if (won) { const w = Math.floor(bet * m); st.b += w; hist(st, '🏁 Гонка шариков · выигрыш +' + fmt(w) + ' Gram'); }
+  return { res: { n, bots, m, won } };
+}
+
 /* ---- бонус и задания ---- */
 const DR = [1, 2, 3, 4, 6, 8, 10], DX = 5, DAY = 86400000;
 const TASKS = [['tc', 3, 200], ['tb', 3, 200], ['tc', 10, 800]];
@@ -103,6 +174,10 @@ function act(st, b) {
     }
     case 'up': return upgrade(st, b);
     case 'slot': return slot(st, b);
+    case 'dice': return dice(st, b);
+    case 'mnstart': case 'mnpick': case 'mncash': return mines(st, b);
+    case 'bstart': case 'bjump': case 'bcash': return bunny(st, b);
+    case 'race': return race(st, b);
     case 'daily': return daily(st);
     case 'claim': return claim(st, b);
     case 'keep': keepPd(st); return { res: {} };
@@ -120,4 +195,5 @@ function act(st, b) {
   }
   return { error: 'неизвестное действие' };
 }
-module.exports = { act, defaultState, normalize, cv, NF, CASES };
+const pub = st => { const o = {}; for (const k of Object.keys(st)) if (k[0] !== '_') o[k] = st[k]; return o; };
+module.exports = { pub, act, defaultState, normalize, cv, NF, CASES };
