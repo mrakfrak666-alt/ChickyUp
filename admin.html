@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>fanUP · админка</title>
+<meta name="robots" content="noindex,nofollow">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d0d24;color:#e9e9ff;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:14px;max-width:900px;margin:0 auto}
+h1{font-size:20px;margin:6px 0 14px}h2{font-size:16px;margin:18px 0 8px;color:#bfc0ff}
+.card{background:#171740;border:1px solid #2c2c66;border-radius:14px;padding:12px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.st b{display:block;font-size:20px}.st span{color:#9a9bd0;font-size:12px}
+input,textarea,select,button{font:inherit;color:inherit;background:#0d0d24;border:1px solid #34347a;border-radius:10px;padding:9px 11px}
+textarea{width:100%;min-height:260px;font:12px/1.35 ui-monospace,Menlo,monospace}input{min-width:0}
+button{cursor:pointer;background:#3a3aa8;border-color:#5a5ae0;font-weight:600}button.b{background:#8a2a3e;border-color:#c24560}button.g{background:#1f7a52;border-color:#33b27d}button.s{background:#171740}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.row>input{flex:1}
+.pl{display:flex;justify-content:space-between;gap:8px;padding:10px 4px;border-bottom:1px solid #26265a;cursor:pointer}.pl:hover{background:#1b1b4d}.pl small{color:#9a9bd0}
+.bad{color:#ff7d93}.ok{color:#5be6a6}.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.tabs button.on{background:#5a5ae0}
+#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#23236a;border:1px solid #5a5ae0;padding:10px 16px;border-radius:12px;display:none;z-index:9}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #26265a;vertical-align:top}
+</style></head><body>
+<h1>fanUP · админ-панель</h1>
+<div id="login" class="card" style="display:none">
+ <div id="lmode"></div>
+ <div class="row"><input id="key" type="password" placeholder="Ключ админа (ADMIN_KEY)" autocomplete="off"><button onclick="doLogin()">Войти</button></div>
+ <div class="row" id="devrow" style="display:none"><input id="devid" placeholder="Тестовый режим: ID игрока"><button class="s" onclick="doDev()">Войти как</button></div>
+</div>
+<div id="app" style="display:none">
+ <div class="tabs"><button data-t="pl" class="on">Игроки</button><button data-t="cfg">Настройки</button><button data-t="log">Журнал</button><button class="s" onclick="logout()">Выйти</button></div>
+ <div id="t-pl">
+  <div id="stats" class="grid"></div>
+  <h2>Игроки</h2>
+  <div class="row"><input id="q" placeholder="Поиск: имя, @ник или ID"><select id="sort"><option value="seen">по активности</option><option value="balance">по балансу</option><option value="new">новые</option></select></div>
+  <div id="list" class="card"></div>
+  <div id="one" class="card" style="display:none"></div>
+ </div>
+ <div id="t-cfg" style="display:none">
+  <h2>Настройки игры</h2>
+  <div class="card"><div style="color:#9a9bd0;font-size:13px;margin-bottom:8px">Значения хранятся на сервере. Ключи с префиксом <b>pub.</b> игра может читать (например <b>pub.rocketRtp</b>). Пока это задел для следующего этапа, когда шансы переедут на сервер.</div>
+   <div class="row"><input id="ck" placeholder="ключ, например pub.rocketRtp"><input id="cv" placeholder='значение JSON, например 0.92'><button onclick="setCfg()">Сохранить</button></div></div>
+  <div id="cfglist" class="card"></div>
+ </div>
+ <div id="t-log" style="display:none"><h2>Журнал действий админа</h2><div id="loglist" class="card"></div></div>
+</div>
+<div id="msg"></div>
+<script>
+var tg=window.Telegram&&Telegram.WebApp,init=(tg&&tg.initData)||'',$=function(i){return document.getElementById(i)},H={},cur=null;
+function say(t,bad){var m=$('msg');m.textContent=t;m.style.display='block';m.style.borderColor=bad?'#c24560':'#5a5ae0';clearTimeout(say.t);say.t=setTimeout(function(){m.style.display='none'},2600)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function api(p,m,b){return fetch('/admin/api/'+p,{method:m||'GET',headers:Object.assign({'Content-Type':'application/json'},H),body:b?JSON.stringify(b):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.status);return j})})}
+function gram(c){return (c/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function ago(t){var s=(Date.now()-t)/1000;return s<90?'только что':s<5400?Math.round(s/60)+' мин назад':s<172800?Math.round(s/3600)+' ч назад':Math.round(s/86400)+' дн назад'}
+function start(){
+ if(init)H={'X-Init-Data':init};
+ else if(sessionStorage.adminKey)H={'X-Admin-Key':sessionStorage.adminKey};
+ else if(sessionStorage.devUser)H={'X-Dev-User':sessionStorage.devUser};
+ api('stats').then(function(s){$('login').style.display='none';$('app').style.display='block';showStats(s);loadList()}).catch(function(){$('login').style.display='block';$('lmode').textContent=init?'Твой Telegram-аккаунт не в списке админов.':'Введи ключ админа.';fetch('/health').then(function(r){return r.json()}).then(function(h){if(h.dev)$('devrow').style.display='flex'})})}
+function doLogin(){sessionStorage.removeItem('devUser');sessionStorage.adminKey=$('key').value.trim();start()}
+function doDev(){sessionStorage.removeItem('adminKey');sessionStorage.devUser=$('devid').value.trim();start()}
+function logout(){sessionStorage.clear();location.reload()}
+function showStats(s){$('stats').innerHTML=[['Игроков',s.players],['Онлайн за 24 ч',s.active24h],['За 7 дней',s.active7d],['Новых за 24 ч',s.new24h],['Всего Gram у игроков',gram(s.totalBalance)],['Заблокировано',s.banned]].map(function(x){return '<div class="card st"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('')+(s.dev?'<div class="card bad" style="grid-column:1/-1">Тестовый режим: BOT_TOKEN не задан, вход не проверяется. На рабочем сервере обязательно задай BOT_TOKEN.</div>':'')}
+function loadList(){api('players?q='+encodeURIComponent($('q').value)+'&sort='+$('sort').value).then(function(r){$('list').innerHTML=r.players.length?r.players.map(function(p){return '<div class="pl" onclick="openP(\''+p.id+'\')"><div><b>'+esc(p.name||p.id)+'</b> '+(p.banned?'<span class="bad">· бан</span>':'')+'<br><small>'+(p.username?'@'+esc(p.username)+' · ':'')+'ID '+p.id+' · '+ago(p.lastSeen)+'</small></div><div style="text-align:right"><b>'+gram(p.balance)+'</b><br><small>Gram</small></div></div>'}).join(''):'<div style="color:#9a9bd0">Пока нет игроков</div>'}).catch(function(e){say(e.message,1)})}
+function openP(id){api('player/'+id).then(function(p){cur=p;var o=$('one');o.style.display='block';
+ o.innerHTML='<h2 style="margin-top:0">'+esc(p.name||p.id)+(p.banned?' <span class="bad">· заблокирован</span>':'')+'</h2><div style="color:#9a9bd0;font-size:13px">ID '+p.id+(p.username?' · @'+esc(p.username):'')+' · в игре с '+new Date(p.created).toLocaleDateString('ru-RU')+' · сохранений: '+p.saves+'</div>'+
+ '<div class="row"><b>Баланс: '+gram(p.state?p.state.b:0)+' Gram</b></div>'+
+ '<div class="row"><input id="bg" inputmode="decimal" placeholder="Сумма в Gram"><button class="g" onclick="bal(\'add\',1)">+ Выдать</button><button class="b" onclick="bal(\'add\',-1)">− Забрать</button><button class="s" onclick="bal(\'set\',1)">Задать точно</button></div>'+
+ '<div class="row"><button class="'+(p.banned?'g':'b')+'" onclick="ban('+(p.banned?0:1)+')">'+(p.banned?'Разблокировать':'Заблокировать')+'</button><button class="b" onclick="delP()">Удалить игрока</button><button class="s" onclick="$(\'one\').style.display=\'none\'">Закрыть</button></div>'+
+ '<h2>Сохранение игрока (JSON)</h2><div style="color:#9a9bd0;font-size:12px;margin-bottom:6px">b — баланс в сотых Gram (100 = 1 Gram), g — подарки (номер: сколько штук), h — история. Аккуратно: игрок увидит изменения при следующем входе. Если он сейчас в игре, его устройство может перезаписать правку.</div>'+
+ '<textarea id="js" spellcheck="false">'+esc(JSON.stringify(p.state,null,1))+'</textarea><div class="row"><button onclick="saveJs()">Сохранить JSON</button></div>';
+ o.scrollIntoView({behavior:'smooth'})}).catch(function(e){say(e.message,1)})}
+function bal(mode,sign){var v=parseFloat($('bg').value.replace(',','.'));if(!(v>=0)){say('Введи сумму',1);return}api('player/'+cur.id+'/balance','POST',{mode:mode,gram:mode==='set'?v:sign*v}).then(function(r){say('Баланс: '+gram(r.balance)+' Gram');openP(cur.id);loadList()}).catch(function(e){say(e.message,1)})}
+function ban(b){api('player/'+cur.id+'/'+(b?'ban':'unban'),'POST',{}).then(function(){say(b?'Заблокирован':'Разблокирован');openP(cur.id);loadList()}).catch(function(e){say(e.message,1)})}
+function delP(){if(!confirm('Удалить игрока и всё его сохранение? Это нельзя отменить.'))return;fetch('/admin/api/player/'+cur.id,{method:'DELETE',headers:H}).then(function(){say('Удалён');$('one').style.display='none';loadList()})}
+function saveJs(){var s;try{s=JSON.parse($('js').value)}catch(e){say('Ошибка JSON: '+e.message,1);return}api('player/'+cur.id+'/state','POST',{state:s}).then(function(){say('Сохранено');loadList()}).catch(function(e){say(e.message,1)})}
+function loadCfg(){api('config').then(function(c){var k=Object.keys(c);$('cfglist').innerHTML=k.length?'<table>'+k.map(function(x){return '<tr><td><b>'+esc(x)+'</b></td><td>'+esc(JSON.stringify(c[x]))+'</td><td><button class="s" onclick="editCfg(\''+esc(x)+'\')">изм.</button> <button class="b" onclick="delCfg(\''+esc(x)+'\')">×</button></td></tr>'}).join('')+'</table>':'<div style="color:#9a9bd0">Настроек пока нет</div>';window._c=c})}
+function editCfg(k){$('ck').value=k;$('cv').value=JSON.stringify(window._c[k])}
+function setCfg(){var v;try{v=JSON.parse($('cv').value)}catch(e){say('Значение должно быть JSON',1);return}api('config','POST',{key:$('ck').value.trim(),value:v}).then(function(){say('Сохранено');loadCfg()}).catch(function(e){say(e.message,1)})}
+function delCfg(k){if(confirm('Удалить '+k+'?'))api('config','POST',{key:k,delete:1}).then(loadCfg)}
+function loadLog(){api('audit').then(function(l){$('loglist').innerHTML=l.length?'<table>'+l.map(function(x){return '<tr><td>'+new Date(x.ts).toLocaleString('ru-RU')+'</td><td>'+esc(x.action)+'</td><td>'+esc(x.target)+'</td><td style="color:#9a9bd0">'+esc(x.details)+'</td></tr>'}).join('')+'</table>':'<div style="color:#9a9bd0">Пусто</div>'})}
+document.querySelectorAll('.tabs [data-t]').forEach(function(b){b.onclick=function(){document.querySelectorAll('.tabs [data-t]').forEach(function(x){x.classList.toggle('on',x===b)});['pl','cfg','log'].forEach(function(t){$('t-'+t).style.display=t===b.dataset.t?'block':'none'});if(b.dataset.t==='cfg')loadCfg();if(b.dataset.t==='log')loadLog()}});
+$('q').oninput=function(){clearTimeout(loadList.t);loadList.t=setTimeout(loadList,250)};$('sort').onchange=loadList;
+try{tg&&tg.ready&&tg.ready()}catch(e){}start();
+</script></body></html>
