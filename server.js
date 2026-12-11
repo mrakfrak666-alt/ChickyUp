@@ -130,6 +130,65 @@ function gameHtml() {
   return gameCache.html;
 }
 
+
+/* ---------- пополнение TON ---------- */
+/* Игрок переводит TON на DEPOSIT_ADDRESS с комментарием CUP-<его id>. Сервер сам смотрит блокчейн (toncenter),
+   каждый платёж (по хэшу транзакции) засчитывается один раз. Курс: GRAM_PER_TON Gram за 1 TON. Вывода нет. */
+const DEP_ADDR = process.env.DEPOSIT_ADDRESS || 'UQCVjp4fU13Ye42mm9CVJTJUfb1bp7H-tVEPF_Q6i6i2lyW1';
+const GRAM_PER_TON = +process.env.GRAM_PER_TON || 1;
+const MIN_TON = +process.env.MIN_DEPOSIT_TON || 0.1;
+const TONCENTER = (process.env.TONCENTER_URL || 'https://toncenter.com').replace(/\/+$/, '');
+const TONCENTER_KEY = process.env.TONCENTER_KEY || '';
+function rawAddr(a) {
+  a = String(a || '').trim();
+  if (/^-?\d+:[0-9a-fA-F]{64}$/.test(a)) return a.toLowerCase();
+  const b = Buffer.from(a.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  if (b.length !== 36) throw new Error('bad address');
+  return (b[1] === 0xff ? -1 : b[1]) + ':' + b.subarray(2, 34).toString('hex');
+}
+const DEP_RAW = rawAddr(DEP_ADDR);
+const fmtG = c => (c / 100).toFixed(2).replace('.', ',');
+function commentOf(m) {
+  const mc = m.message_content || {}, d = mc.decoded;
+  if (d && typeof d === 'object') { if (typeof d.comment === 'string') return d.comment; if (typeof d.text === 'string') return d.text; }
+  if (mc.body) { try { const x = /\x00\x00\x00\x00(CUP-[\w-]{1,32})/.exec(Buffer.from(mc.body, 'base64').toString('latin1')); if (x) return x[1]; } catch (e) {} }
+  return '';
+}
+async function creditPlayer(pl, coins) {
+  const st = pl.state || { b: 0, tc: 0, tb: 0, cd: {}, bn: 0 };
+  st.b = (+st.b || 0) + coins;
+  st.h = [('💎 Пополнение · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 30);
+  pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
+  await flush();
+}
+let depSince = 0;
+async function handleTx(t) {
+  const m = t && t.in_msg;
+  if (!m || !m.source || !m.destination || m.bounced || (t.description && t.description.aborted)) return;
+  try { if (rawAddr(m.destination) !== DEP_RAW) return; } catch (e) { return; }
+  const nano = Number(m.value); if (!Number.isFinite(nano) || nano <= 0) return;
+  const ts = (+t.now || 0) * 1000; if (ts < depSince) return;
+  const hash = String(t.hash || ''); if (!hash) return;
+  const comment = commentOf(m).trim().slice(0, 100), mm = /^CUP-([\w-]{1,32})$/i.exec(comment);
+  let pl = null, status = 'unmatched', coins = 0;
+  if (mm) { pl = await loadPlayer(mm[1]); if (pl) { coins = Math.floor(nano * GRAM_PER_TON / 1e7); status = nano / 1e9 + 1e-12 >= MIN_TON && coins > 0 ? 'pending' : 'small'; } }
+  const ins = (await B.batch([['INSERT OR IGNORE INTO deposits(hash,lt,player,nano,coins,ts,comment,status,created) VALUES(?,?,?,?,?,?,?,?,?)', [hash, String(t.lt || ''), pl ? pl.id : null, nano, coins, ts, comment, status, now()]]]))[0];
+  if (ins.changes !== 1 || status !== 'pending') return; /* уже видели этот платёж — второй раз не засчитываем */
+  await creditPlayer(pl, coins);
+  await B.batch([["UPDATE deposits SET status='credited' WHERE hash=? AND status='pending'", [hash]]]);
+  audit('system', 'deposit', pl.id, { hash, ton: nano / 1e9, coins });
+}
+let depBusy = false;
+async function pollDeposits() {
+  if (depBusy) return; depBusy = true;
+  try {
+    const r = await fetch(TONCENTER + '/api/v3/transactions?account=' + encodeURIComponent(DEP_ADDR) + '&limit=40&sort=desc', { headers: TONCENTER_KEY ? { 'X-API-Key': TONCENTER_KEY } : {}, signal: AbortSignal.timeout(10000) });
+    if (!r.ok) throw new Error('toncenter http ' + r.status);
+    const j = await r.json();
+    for (const t of (j.transactions || []).slice().reverse()) await handleTx(t); /* от старых к новым */
+  } catch (e) { console.error('deposits:', e.message); } finally { depBusy = false; }
+}
+
 /* ---------- сервер ---------- */
 const publicP = p => ({ id: p.id, name: p.name, username: p.username, banned: p.banned, created: p.created, lastSeen: p.last_seen, saves: p.saves + p.pend, arev: p.arev, state: p.state });
 const server = http.createServer(async (req, res) => {
@@ -155,6 +214,11 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
     }
+    if (req.method === 'GET' && p === '/api/deposit/info') {
+      if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      return send(res, 200, { address: DEP_ADDR, comment: 'CUP-' + u.id, rate: GRAM_PER_TON, min: MIN_TON });
+    }
     if (req.method === 'GET' && p === '/api/config') return send(res, 200, cfgPublic());
 
     /* ----- админка ----- */
@@ -170,8 +234,8 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'GET' && route === 'players') {
         await flush();
         const s = (url.searchParams.get('q') || '').trim().toLowerCase(), sort = url.searchParams.get('sort') || 'seen';
-        let rows = (await B.batch([[`SELECT id,name,username,banned,created,last_seen,saves,CAST(COALESCE(json_extract(state,'$.b'),0) AS REAL) bal FROM players ORDER BY ${sort === 'balance' ? 'bal' : sort === 'new' ? 'created' : 'last_seen'} DESC LIMIT 2000`, []]]))[0].rows
-          .map(r => ({ id: r.id, name: r.name, username: r.username, banned: !!r.banned, created: r.created, lastSeen: r.last_seen, saves: r.saves, balance: r.bal }));
+        let rows = (await B.batch([[`SELECT id,name,username,banned,created,last_seen,saves,CAST(COALESCE(json_extract(state,'$.b'),0) AS REAL) bal, (SELECT COALESCE(SUM(coins),0) FROM deposits d WHERE d.player=players.id AND d.status='credited') dep FROM players ORDER BY ${sort === 'balance' ? 'bal' : sort === 'new' ? 'created' : 'last_seen'} DESC LIMIT 2000`, []]]))[0].rows
+          .map(r => ({ id: r.id, name: r.name, username: r.username, banned: !!r.banned, created: r.created, lastSeen: r.last_seen, saves: r.saves, balance: r.bal, deposited: r.dep }));
         if (s) rows = rows.filter(r => (r.id + ' ' + (r.name || '') + ' ' + (r.username || '')).toLowerCase().includes(s));
         return send(res, 200, { total: rows.length, players: rows.slice(0, 200) });
       }
@@ -199,6 +263,17 @@ const server = http.createServer(async (req, res) => {
           if (b.delete) await B.batch([['DELETE FROM config WHERE key=?', [b.key]]]); else await B.batch([['INSERT INTO config(key,value,updated) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated', [b.key, JSON.stringify(b.value), now()]]]);
           await loadCfg(); audit(a.id, 'config', b.key, b.delete ? { deleted: true } : { value: b.value }); return send(res, 200, { ok: true }); }
       }
+      if (req.method === 'GET' && route === 'deposits') return send(res, 200, { address: DEP_ADDR, rate: GRAM_PER_TON, min: MIN_TON, list: (await B.batch([['SELECT d.hash,d.player,d.nano,d.coins,d.ts,d.comment,d.status,p.name,p.username FROM deposits d LEFT JOIN players p ON p.id=d.player ORDER BY d.ts DESC LIMIT 200', []]]))[0].rows });
+      if (req.method === 'POST' && (m = /^deposit\/([\w-]{1,80})\/assign$/.exec(route))) { /* ручное зачисление платежа, который не опознался */
+        const b = await readBody(req, 2048), pl = await loadPlayer(String(b.player || '')); if (!pl) return send(res, 404, { error: 'no player' });
+        const d = (await B.batch([['SELECT * FROM deposits WHERE hash=?', [m[1]]]]))[0].rows[0]; if (!d) return send(res, 404, { error: 'no deposit' });
+        if (d.status !== 'unmatched' && d.status !== 'small') return send(res, 400, { error: 'уже обработан: ' + d.status });
+        const coins = Math.floor(d.nano * GRAM_PER_TON / 1e7); if (!(coins > 0)) return send(res, 400, { error: 'сумма слишком мала' });
+        const up = (await B.batch([["UPDATE deposits SET status='pending', player=?, coins=? WHERE hash=? AND status IN ('unmatched','small')", [pl.id, coins, d.hash]]]))[0];
+        if (up.changes !== 1) return send(res, 409, { error: 'занято' });
+        await creditPlayer(pl, coins); await B.batch([["UPDATE deposits SET status='credited' WHERE hash=?", [d.hash]]]);
+        audit(a.id, 'deposit-assign', pl.id, { hash: d.hash, coins }); return send(res, 200, { ok: true, coins });
+      }
       if (req.method === 'GET' && route === 'audit') return send(res, 200, (await B.batch([['SELECT * FROM audit ORDER BY id DESC LIMIT 100', []]]))[0].rows);
       return send(res, 404, { error: 'not found' });
     }
@@ -217,7 +292,13 @@ const cfgPublic = () => cfgPub;
 async function main() {
   B = await store.open({ DATA_DIR, TURSO_URL: process.env.TURSO_URL, TURSO_TOKEN: process.env.TURSO_TOKEN });
   await loadCfg();
+  try { /* платежи старше первого запуска не трогаем */
+    const c = (await B.batch([["SELECT value FROM config WHERE key='dep.since'", []]]))[0].rows[0];
+    if (c) depSince = +JSON.parse(c.value); else { depSince = now() - 120000; await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('dep.since',?,?)", [JSON.stringify(depSince), now()]]]); }
+  } catch (e) { depSince = now() - 120000; }
   setInterval(flush, FLUSH_MS).unref();
+  setInterval(pollDeposits, +process.env.DEP_POLL_MS || 10000).unref();
+  setTimeout(pollDeposits, 3000).unref();
   server.listen(PORT, () => {
     console.log('fanUP server: http://localhost:' + PORT + ' · база: ' + B.name + (DEV ? '  [ТЕСТОВЫЙ РЕЖИМ: BOT_TOKEN не задан]' : ''));
     if (!DEV && !ADMIN_IDS.length && !ADMIN_KEY) console.log('ВНИМАНИЕ: задай ADMIN_IDS или ADMIN_KEY, иначе в админку никто не попадёт');

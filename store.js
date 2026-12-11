@@ -57,6 +57,8 @@ function tursoBackend(url, token) {
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, name TEXT, username TEXT, state TEXT, banned INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL, last_seen INTEGER NOT NULL, saves INTEGER NOT NULL DEFAULT 0, arev INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS deposits(hash TEXT PRIMARY KEY, lt TEXT, player TEXT, nano INTEGER NOT NULL, coins INTEGER NOT NULL, ts INTEGER NOT NULL, comment TEXT, status TEXT NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS deposits_player ON deposits(player)`,
   `CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, admin TEXT, action TEXT, target TEXT, details TEXT)`,
 ];
 
