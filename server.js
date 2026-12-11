@@ -20,6 +20,7 @@ const ADMIN_IDS = (process.env.ADMIN_IDS || '').split(',').map(s => s.trim()).fi
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const DEV = !BOT_TOKEN; /* без токена бота сервер в тестовом режиме */
+if (DEV && (process.env.RENDER || process.env.NODE_ENV === 'production') && process.env.ALLOW_DEV !== '1') { console.error('BOT_TOKEN не задан. На хостинге сервер не запускается в тестовом режиме (любой смог бы зайти как админ). Задай BOT_TOKEN в переменных окружения.'); process.exit(1); }
 const MAX_STATE = 300 * 1024;
 const AUTH_MAX_AGE = 3 * 24 * 3600;
 
