@@ -25,12 +25,20 @@ function normalize(st) {
   if (!st.sn || typeof st.sn !== 'object' || Array.isArray(st.sn)) st.sn = {};
   for (const k of Object.keys(st.g)) { const c = Math.floor(+st.g[k]); if (!(c > 0) || !NF[+k]) delete st.g[k]; else st.g[k] = c; }
   if (st.pd != null && !NF[+st.pd]) st.pd = null;
+  if (!st.stats || typeof st.stats !== 'object' || Array.isArray(st.stats)) st.stats = {};
   st.tc = Math.floor(+st.tc) || 0; st.tb = Math.floor(+st.tb) || 0; st.srv = 1; st.v2 = 1; st.v3 = 1;
   return st;
 }
 const hist = (st, t) => { st.h.unshift(t); if (st.h.length > 40) st.h.length = 40; };
 const addG = (st, k, n) => { st.g[k] = (st.g[k] || 0) + (n || 1); st.sn[k] = 1; };
 function keepPd(st) { const k = st.pd; if (k == null) return; st.pd = null; addG(st, k); hist(st, nm(k) + ' · в инвентарь'); }
+/* статистика профиля: оборот, число игр, победы, лучший выигрыш, любимая игра */
+function rec(st, game, bet, pay) {
+  const s = st.stats && typeof st.stats === 'object' ? st.stats : (st.stats = {});
+  s.n = (s.n || 0) + 1; s.t = (s.t || 0) + bet; s.gm = s.gm || {}; s.gm[game] = (s.gm[game] || 0) + 1;
+  if (pay > bet) s.w = (s.w || 0) + 1;
+  if (pay > 0 && pay > ((s.bw && s.bw.v) || 0)) s.bw = { v: pay, g: game, x: bet ? Math.round(pay / bet * 100) / 100 : 0 };
+}
 const isIdx = k => Number.isInteger(k) && k >= 0 && k < NF.length;
 
 
@@ -61,6 +69,7 @@ function upgrade(st, b) {
     if (prize.k != null) { addG(st, prize.k, 1); hist(st, nm(prize.k) + ' · апгрейд удался' + (sk ? ' · streak ' + K : '')); }
     else { st.b += prize.c; hist(st, '⬆️ Апгрейд удался' + (sk ? ' · streak ×' + mul : '') + ' · +' + fmt(prize.c) + ' Gram'); }
   } else hist(st, 'Апгрейд не удался · сгорело: ' + lbl);
+  rec(st, 'upgrade', coin ? sv : cv(US), win ? (prize.k != null ? cv(prize.k) : prize.c) : 0);
   return { res: { win, sk, K, mul, prize, chain: gdst ? chain : [] } };
 }
 
@@ -73,6 +82,7 @@ function slot(st, b) {
   const fin = [0, 1, 2].map(() => [slRnd(), slRnd(), slRnd()]); let pay = 0;
   SLL.forEach(L => { const v = L.map(p => fin[p[1]][p[0]]); if (v.every(x => x === v[0])) pay += Math.floor(bet * SLS[v[0]].m); });
   st.b -= bet; st.tb++; st.b += pay; if (pay > 0) hist(st, '🎰 Слоты · выигрыш +' + fmt(pay) + ' Gram');
+  rec(st, 'slots', bet, pay);
   return { res: { fin, pay } };
 }
 
@@ -87,6 +97,7 @@ function dice(st, b) {
   const v = crypto.randomInt(0, 10001) / 100, win = up ? v > T : v < T, w = win ? Math.floor(a * m) : 0;
   st.b -= a; st.tb++; st.b += w; st.dh = [{ v, w: win }].concat(Array.isArray(st.dh) ? st.dh : []).slice(0, 12);
   hist(st, win ? '🎲 Дайсы · ' + v.toFixed(2) + ' · ×' + m.toFixed(2) + ' +' + fmt(w) + ' Gram' : '🎲 Дайсы · ' + v.toFixed(2) + ' · ставка ' + fmt(a) + ' Gram сгорела');
+  rec(st, 'dice', a, w);
   return { res: { v, win, w, m } };
 }
 
@@ -96,7 +107,7 @@ const mprob = (n, m) => { let p = 1; for (let i = 0; i < n; i++) p *= (MN - m - 
 const mmult = (n, m) => n ? Math.floor(.85 / mprob(n, m) * 100) / 100 : 1;
 function mnCash(st) {
   const g = st.mn, x = mmult(g.o.length, g.m), w = Math.floor(g.b * x), p = st._mx || [];
-  st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
+  rec(st, 'mines', g.b, w); st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
   return { res: { cash: true, x, w, p } };
 }
 function mines(st, b) {
@@ -112,7 +123,7 @@ function mines(st, b) {
     const i = b.i; if (!Number.isInteger(i) || i < 0 || i >= MN || g.o.includes(i)) return { error: 'bad cell' };
     const p = st._mx;
     if (!p.includes(i) && rnd() < .04) p[crypto.randomInt(0, p.length)] = i; /* правило игры: иногда безопасная клетка оказывается миной */
-    if (p.includes(i)) { st.mn = null; st._mx = null; hist(st, '💣 Мины · подорвался, ставка ' + fmt(g.b) + ' Gram сгорела'); return { res: { boom: true, p, hit: i } }; }
+    if (p.includes(i)) { rec(st, 'mines', g.b, 0); st.mn = null; st._mx = null; hist(st, '💣 Мины · подорвался, ставка ' + fmt(g.b) + ' Gram сгорела'); return { res: { boom: true, p, hit: i } }; }
     g.o.push(i); if (g.o.length >= MN - g.m) return mnCash(st);
     return { res: { ok: true } };
   }
@@ -129,10 +140,10 @@ function bunny(st, b) {
     st.b -= a; st.tb++; st.bu = { b: a, ch: c, p: 0, m: 1 }; return { res: {} };
   }
   const u = st.bu; if (!u) return { error: 'нет игры' };
-  const cash = () => { const w = Math.floor(u.b * u.m); st.b += w; st.bu = null; return { res: { cash: true, w } }; };
+  const cash = () => { const w = Math.floor(u.b * u.m); rec(st, 'bunny', u.b, w); st.b += w; st.bu = null; return { res: { cash: true, w } }; };
   if (b.a === 'bjump') {
     if (rnd() < BPR[u.ch][0]) { u.p++; u.m *= BPR[u.ch][1]; if (u.p >= BBN) return cash(); return { res: { ok: true } }; }
-    st.bu = null; return { res: { ok: false } };
+    rec(st, 'bunny', u.b, 0); st.bu = null; return { res: { ok: false } };
   }
   if (b.a === 'bcash') { if (!u.p) return { error: 'сделай прыжок' }; return cash(); }
   return { error: 'bad' };
@@ -143,6 +154,7 @@ function race(st, b) {
   const bet = b.bet; if (!Number.isInteger(bet) || bet < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (bet > st.b) return { error: 'Не хватает Gram' };
   const n = Math.max(1, Math.min(30, Math.floor(bet / 100))), bots = [4 + crypto.randomInt(0, 7), 4 + crypto.randomInt(0, 7)], tot = n + bots[0] + bots[1];
   const m = Math.floor(tot / n * 85) / 100, won = rnd() < n / tot;
+  rec(st, 'race', bet, won ? Math.floor(bet * m) : 0);
   st.b -= bet; st.tb++; if (won) { const w = Math.floor(bet * m); st.b += w; hist(st, '🏁 Гонка шариков · выигрыш +' + fmt(w) + ' Gram'); }
   return { res: { n, bots, m, won } };
 }
@@ -179,6 +191,7 @@ function battle(st, b) {
   for (let j = 0; j <= n; j++) { const row = [pkc(c), pkc(c), pkc(c)]; d.push(row); const t = row.reduce((a, k) => a + cv(k), 0); sums.push(t); if (t > mx) { mx = t; ties = [j]; } else if (t === mx) ties.push(j); }
   const w = ties[crypto.randomInt(0, ties.length)];
   const ks = (w === 0 ? [].concat(...d) : d[0].slice()).sort((a, z) => cv(z) - cv(a));
+  rec(st, 'battle', p, w === 0 ? ks.reduce((a, k) => a + cv(k), 0) : 0);
   if (w === 0) { ks.forEach(k => addG(st, k)); hist(st, nm(ks[0]) + ' · победа в битве кейсов, ' + ks.length + ' подарков'); }
   else hist(st, nm(ks[0]) + ' · проигрыш в битве, −' + fmt(p) + ' Gram');
   return { res: { d, w, p } };
@@ -218,10 +231,10 @@ function rkResolve(st, ctx, manual) {
   const r = ctx.rocket.round(rk.n), now = ctx.now, K = ctx.rocket.K;
   if (rk.a && r.cp > rk.a && now >= r.L + K * Math.log(rk.a)) return rkPay(st, rk.a);
   if (manual && now >= r.L && now < r.crashAt) return rkPay(st, Math.exp((now - r.L) / K));
-  if (now >= r.crashAt) { st.rk = null; return { lost: true, cp: r.cp }; }
+  if (now >= r.crashAt) { rec(st, 'rocket', rk.b, 0); st.rk = null; return { lost: true, cp: r.cp }; }
   return null;
 }
-function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); st.b += w; st.rk = null; return { win: true, m, w }; }
+function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); rec(st, 'rocket', rk.b, w); st.b += w; st.rk = null; return { win: true, m, w }; }
 function rocket(st, b, ctx) {
   if (!ctx || !ctx.rocket) return { error: 'ракета недоступна' };
   if (b.a === 'rbet') {
@@ -242,7 +255,7 @@ function act(st, b, ctx) {
       const i = b.i; if (!Number.isInteger(i) || !CASES[i]) return { error: 'нет такого кейса' };
       const p = CASES[i][0]; if (st.b < p) return { error: 'Не хватает Gram' };
       keepPd(st); st.b -= p; st.tc++;
-      const w = pkc(i); st.pd = w; st.sn[w] = 1; return { res: { w } };
+      const w = pkc(i); rec(st, 'cases', p, cv(w)); st.pd = w; st.sn[w] = 1; return { res: { w } };
     }
     case 'up': return upgrade(st, b);
     case 'slot': return slot(st, b);
@@ -273,4 +286,4 @@ function act(st, b, ctx) {
   return { error: 'неизвестное действие' };
 }
 const pub = st => { const o = {}; for (const k of Object.keys(st)) if (k[0] !== '_') o[k] = st[k]; return o; };
-module.exports = { reconcile, pub, act, defaultState, normalize, cv, NF, CASES };
+module.exports = { rec, reconcile, pub, act, defaultState, normalize, cv, NF, CASES };

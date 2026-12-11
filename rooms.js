@@ -71,7 +71,7 @@ function make(epoch) {
   /* выплаты раунда — отдаются один раз */
   function settleList(g, n) {
     const r = rooms.get(g + ':' + n); if (!r || r.done) return [];
-    r.done = true; return [...r.bets.keys()].map(pid => ({ pid, win: payout(r, pid) }));
+    r.done = true; return [...r.bets.entries()].map(([pid, b]) => ({ pid, win: payout(r, pid), amt: b.amt }));
   }
   const closedNow = (g, n, now) => now - (epoch + n * per(g)) >= CFG[g].bet;
   return { rno, bet, view, settleList, closedNow, CFG, per };

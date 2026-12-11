@@ -12,7 +12,7 @@ let ROCKET = null, ROOMS = null;
 const settling = new Map();
 async function settleRoom(g, n) { /* выплаты раунда: сервер сам начисляет победителям сразу после закрытия ставок */
   const k = g + n; if (settling.has(k)) return settling.get(k);
-  const pr = (async () => { for (const o of ROOMS.settleList(g, n)) { const pl = await loadPlayer(o.pid), f = g === 'jp' ? 'jp' : 'pv'; const st = pl && pl.state; if (!st || !st[f] || st[f].r !== n) continue; if (o.win > 0) { st.b += o.win; st.h = [(g === 'jp' ? '🏆 Джекпот' : '❄️🔥 Ice vs Fire') + ' · +' + fmtG(o.win) + ' Gram'].concat(st.h || []).slice(0, 40); } st[f] = null; pl.ver++; pl.updated = now(); } })();
+  const pr = (async () => { for (const o of ROOMS.settleList(g, n)) { const pl = await loadPlayer(o.pid), f = g === 'jp' ? 'jp' : 'pv'; const st = pl && pl.state; if (!st || !st[f] || st[f].r !== n) continue; game.rec(st, g === 'jp' ? 'jackpot' : 'pvp', o.amt, o.win); if (o.win > 0) { st.b += o.win; st.h = [(g === 'jp' ? '🏆 Джекпот' : '❄️🔥 Ice vs Fire') + ' · +' + fmtG(o.win) + ' Gram'].concat(st.h || []).slice(0, 40); } st[f] = null; pl.ver++; pl.updated = now(); } })();
   settling.set(k, pr); setTimeout(() => settling.delete(k), 60000).unref(); return pr;
 }
 
