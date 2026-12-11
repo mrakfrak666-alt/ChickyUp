@@ -994,9 +994,11 @@ function burst(r,yf){var c=$('cfx'),s=$('cstage'),d=window.devicePixelRatio||1,w
 (function f(){g.clearRect(0,0,w,h);var n2=0;P.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.vx*=.99;p.l-=.011;p.r+=p.vr;if(p.l>0){n2++;g.globalAlpha=p.l;g.fillStyle=p.c;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);g.restore()}});if(n2)requestAnimationFrame(f);else g.clearRect(0,0,w,h)})()}
 window.showCase=function(i){var c=CASES[i];if(busy)return;keepPd();cur=i;$('ctitle').innerHTML=(c[8]?'<img src="'+c[8]+'" alt="" style="width:34px;height:34px;object-fit:contain;vertical-align:middle">':im(c[5]||3,30))+' '+c[1];$('cbtn').textContent='Открыть за '+fmt(c[2])+' Gram';$('cbtn').disabled=false;$('cres').innerHTML='';$('chest').className='chest';(function(){var e=$('chest');window.__chs=window.__chs||e.innerHTML;e.innerHTML=c[8]?'<img src="'+c[8]+'" alt="">':window.__chs;e.classList.toggle('img',!!c[8])})();var s=$('strip'),h='',k;s.className='strip';for(k=0;k<14;k++)h+=tile(pkc(i));s.innerHTML=h;
 var o=NF.map(function(x,k){return k}).filter(function(k){if(c[7])return c[7].indexOf(k)>=0;if(k>=NB)return false;var r=c[4];return !r||(NF[k][1]>=r[0]&&NF[k][1]<=r[1]&&(!c[6]||c[6].indexOf(NF[k][0])>=0))}).sort(function(a,b){return NF[b][1]-NF[a][1]});$('prizes').innerHTML=o.map(function(k){return '<div class="pr q'+rar(k)+'"><span>'+im(k,32)+' '+NF[k][0]+'</span><span>'+fmt(cv(k))+' Gram</span></div>'}).join('');go('case');s.style.transition='none';s.style.transform='translateX('+(-(4*90+45-s.parentNode.clientWidth/2))+'px)'};
-window.openCase=function(i){var c=CASES[i],p=c[2];if(busy)return;if(S.b<p){$('cres').innerHTML='<div class="tip" style="margin:0">Не хватает Gram</div>';return}keepPd();
-busy=true;S.b-=p;S.tc++;save();try{FXS.play('open')}catch(e){}$('cbtn').disabled=true;$('cres').innerHTML='';try{AC&&AC.resume()}catch(e){}
-var w=pkc(i),W=48,h='',k,ch=$('chest'),s=$('strip');S.pd=w;S.sn=S.sn||{};S.sn[w]=1;save();for(k=0;k<56;k++)h+=tile(k==W?w:pkc(i),k==W?' win':'');
+window.openCase=function(i,SW){var c=CASES[i],p=c[2];if(busy)return;if(SW===undefined&&S.b<p){$('cres').innerHTML='<div class="tip" style="margin:0">Не хватает Gram</div>';return}
+if(SW===undefined&&window.FANUP_SERVER&&FANUP_SERVER.act){busy=true;$('cbtn').disabled=true;FANUP_SERVER.act({a:'open',i:i}).then(function(r){busy=false;openCase(i,r.res.w)}).catch(function(e){busy=false;$('cbtn').disabled=false;$('cres').innerHTML='<div class="tip" style="margin:0">'+((e&&e.message)||'Ошибка')+'</div>'});return}
+if(SW===undefined)keepPd();
+busy=true;if(SW===undefined){S.b-=p;S.tc++}save();try{FXS.play('open')}catch(e){}$('cbtn').disabled=true;$('cres').innerHTML='';try{AC&&AC.resume()}catch(e){}
+var w=SW!==undefined?SW:pkc(i),W=48,h='',k,ch=$('chest'),s=$('strip');S.pd=w;S.sn=S.sn||{};S.sn[w]=1;save();for(k=0;k<56;k++)h+=tile(k==W?w:pkc(i),k==W?' win':'');
 s.className='strip';s.style.transition='none';s.innerHTML=h;s.style.transform='translateX(0)';ch.className='chest shake';
 setTimeout(function(){ch.className='chest open';burst(0,.3);var wd=s.parentNode.clientWidth,off=-(W*90+45-wd/2+(Math.random()*44-22)),T=5800,t0=performance.now(),last=-1,hot;
 (function fr(now){var q=Math.min(1,(now-t0)/T),x=off*(1-Math.pow(1-q,4.2));s.style.transform='translateX('+x+'px)';var idx=Math.floor((wd/2-x)/90);if(idx!==last){last=idx;if(hot)hot.classList.remove('hot');hot=s.children[idx];if(hot)hot.classList.add('hot');tick()}if(q<1)requestAnimationFrame(fr);else fin()})(t0);
@@ -1011,17 +1013,18 @@ function hist(t){(S.h=S.h||[]).unshift(t);S.h=S.h.slice(0,40)}
 function nm(k){return '[nft:'+k+'] '+NF[k][0]}
 function addG(k,n){G()[k]=(G()[k]||0)+(n||1);S.sn=S.sn||{};S.sn[k]=1}
 function takeG(k){var g=G();if(!(g[k]>0))return false;g[k]--;if(!g[k])delete g[k];return true}
-function keepPd(note){var k=S.pd;if(k==null)return;S.pd=null;addG(k);hist(nm(k)+' · в инвентарь');save();if(note)toast('📦 '+NF[k][0]+' добавлен в инвентарь')}
+function SV(b){return window.FANUP_SERVER&&FANUP_SERVER.act?FANUP_SERVER.act(b).catch(function(){}):Promise.resolve(null)}
+function keepPd(note){var k=S.pd;if(k==null)return;S.pd=null;addG(k);hist(nm(k)+' · в инвентарь');save();if(note)toast('📦 '+NF[k][0]+' добавлен в инвентарь');SV({a:'keep'})}
 function payPu(){var p=S.pu;if(!p)return null;S.pu=null;if(p.c!=null)S.b+=p.c;else if(p.k!=null)addG(p.k,p.n||1);return p}
 S.sn=S.sn||{};Object.keys(G()).forEach(function(k){S.sn[k]=1});
 /* выпавший из кейса подарок */
-window.dSell=function(){var k=S.pd;if(k==null)return;var v=cv(k);S.pd=null;S.b+=v;hist(nm(k)+' · продан +'+fmt(v)+' Gram');save();var a=$('dact');if(a)a.innerHTML='<div class="dok">✅ Продано за +'+fmt(v)+' Gram</div>'};
+window.dSell=function(){var k=S.pd;if(k==null)return;var v=cv(k);S.pd=null;S.b+=v;hist(nm(k)+' · продан +'+fmt(v)+' Gram');save();var a=$('dact');if(a)a.innerHTML='<div class="dok">✅ Продано за +'+fmt(v)+' Gram</div>';SV({a:'dsell'})};
 window.dKeep=function(){var k=S.pd;if(k==null)return;keepPd();var a=$('dact');if(a)a.innerHTML='<div class="dok">📦 В инвентаре</div><button type="button" onclick="tab(\'inv\')">Открыть инвентарь</button>'};
 var tab0=window.tab;window.tab=function(t){if(S.pd!=null&&!busy&&t!='case')keepPd();tab0(t)};
 /* инвентарь */
-window.gSell=function(k,n){var g=G(),c=g[k]||0;n=Math.min(n,c);if(!(n>0))return;var v=cv(k)*n;g[k]=c-n;if(!g[k])delete g[k];S.b+=v;hist(nm(k)+' · продан'+(n>1?' ×'+n:'')+' +'+fmt(v)+' Gram');save();inv()};
+window.gSell=function(k,n){var g=G(),c=g[k]||0;n=Math.min(n,c);if(!(n>0))return;var v=cv(k)*n;g[k]=c-n;if(!g[k])delete g[k];S.b+=v;hist(nm(k)+' · продан'+(n>1?' ×'+n:'')+' +'+fmt(v)+' Gram');save();inv();SV({a:'gsell',k:+k,n:n})};
 window.gSellAll=function(){var b=$('sall');if(!b)return;if(!b.dataset.a){b.dataset.a=1;b.textContent='Точно? Нажми ещё раз';setTimeout(function(){if(b.parentNode){delete b.dataset.a;b.textContent=b.dataset.t}},3000);return}
- var g=G(),t=0,n=0;Object.keys(g).forEach(function(k){t+=cv(+k)*g[k];n+=g[k]});if(!n)return;S.g={};S.b+=t;hist('Продано всё: '+n+' шт · +'+fmt(t)+' Gram');save();inv()};
+ var g=G(),t=0,n=0;Object.keys(g).forEach(function(k){t+=cv(+k)*g[k];n+=g[k]});if(!n)return;S.g={};S.b+=t;hist('Продано всё: '+n+' шт · +'+fmt(t)+' Gram');save();inv();SV({a:'gsellall'})};
 window.gUp=function(k){US=k;go('up');setMode('gc')};
 window.inv=function(){var e=$('invl'),g=G(),sn=S.sn||{},own='',lock='',cnt=0,tot=0,seen=0,miss=0;
  Object.keys(g).map(Number).filter(function(k){return g[k]>0&&NF[k]}).sort(function(a,b){return NF[b][1]-NF[a][1]}).forEach(function(k){var c=g[k],v=cv(k);cnt+=c;tot+=v*c;
@@ -2162,4 +2165,10 @@ function img(k){var c=CASES[CH[k]];return c&&c[8]||''}
 Object.keys(A).forEach(function(b){var ban=document.querySelector('#v-games .ban.'+b);if(!ban)return;var be=ban.querySelector('.be');if(!be){be=document.createElement('div');ban.appendChild(be)}
  var svg=A[b].replace(/__C[A-Z0-9_]*__/g,function(m){return img(m)});
  be.className='be gi';be.removeAttribute('style');be.innerHTML='<svg viewBox="0 0 160 130" aria-hidden="true">'+svg+'</svg>'})
-})();</script></body></html>
+})();</script>
+<script>
+/* Режимы, расчёт которых ещё не перенесён на сервер, на сервере закрыты: иначе через них можно было бы накрутить баланс. */
+(function(){if(!(window.FANUP_SERVER&&FANUP_SERVER.ok))return;var OPEN={games:1,cases:1,case:1,inv:1,rating:1},t0=window.tab;
+window.tab=function(t){if(!OPEN[t]){try{toast('🔒 Режим временно закрыт: переносим расчёты на сервер. Скоро вернётся!')}catch(e){}return}t0(t)};})();
+</script>
+</body></html>

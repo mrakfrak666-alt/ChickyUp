@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const store = require('./store');
+const game = require('./game');
 
 /* ---------- настройки (.env или переменные окружения) ---------- */
 try {
@@ -155,9 +156,9 @@ function commentOf(m) {
   return '';
 }
 async function creditPlayer(pl, coins) {
-  const st = pl.state || { b: 0, tc: 0, tb: 0, cd: {}, bn: 0 };
+  const st = game.normalize(pl.state || game.defaultState());
   st.b = (+st.b || 0) + coins;
-  st.h = [('💎 Пополнение · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 30);
+  st.h = [('💎 Пополнение · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
   pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
   await flush();
 }
@@ -205,14 +206,24 @@ const server = http.createServer(async (req, res) => {
       const pl = await ensurePlayer(u);
       if (pl.banned) return send(res, 403, { banned: true });
       if (p === '/api/rev') return send(res, 200, { arev: pl.arev });
+      if (!pl.state || !pl.state.srv) { pl.state = game.normalize(pl.state); pl.ver++; } /* баланс и подарки хранит только сервер */
       if (req.method === 'GET') return send(res, 200, { state: pl.state, arev: pl.arev, config: cfgPublic() });
-      if (req.method === 'PUT') {
-        const b = await readBody(req, MAX_STATE + 1024);
-        if (!validState(b.state)) return send(res, 400, { error: 'bad state' });
-        if ((+b.arev || 0) < pl.arev) return send(res, 409, { state: pl.state, arev: pl.arev }); /* админ менял сохранение — игроку надо подтянуть его */
-        pl.state = b.state; pl.updated = now(); pl.pend++; pl.ver++;
+      if (req.method === 'PUT') { /* из браузера баланс, подарки и результаты не принимаются вообще — это просто «я жив» */
+        await readBody(req, MAX_STATE + 1024);
+        pl.updated = now();
         return send(res, 200, { ok: true });
       }
+    }
+    if (req.method === 'POST' && p === '/api/act') { /* все игровые действия: сервер сам списывает ставку и выбирает результат */
+      if (limited(ip, 180)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
+      const body = await readBody(req, 4096); /* сначала читаем запрос, дальше до записи результата нет пауз: два запроса не перемешаются */
+      if (!pl.state || !pl.state.srv) pl.state = game.normalize(pl.state);
+      const r = game.act(pl.state, body);
+      if (r.error) return send(res, 400, { error: r.error, state: pl.state });
+      pl.updated = now(); pl.pend++; pl.ver++;
+      return send(res, 200, { state: pl.state, res: r.res });
     }
     if (req.method === 'GET' && p === '/api/deposit/info') {
       if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
@@ -251,11 +262,11 @@ const server = http.createServer(async (req, res) => {
         if (act === 'ban' || act === 'unban') { pl.banned = act === 'ban'; pl.ver++; await flush(); audit(a.id, act, pl.id); return send(res, 200, { ok: true }); }
         if (act === 'balance') { /* b — в сотых Gram: 100 = 1 Gram */
           const d = Math.round(+b.gram * 100); if (!Number.isFinite(d)) return send(res, 400, { error: 'bad number' });
-          const st = pl.state || { b: 0, tc: 0, tb: 0, cd: {}, bn: 0 }, nb = b.mode === 'set' ? d : (+st.b || 0) + d; if (nb < 0) return send(res, 400, { error: 'balance < 0' });
+          const st = pl.state || game.defaultState(), nb = b.mode === 'set' ? d : (+st.b || 0) + d; if (nb < 0) return send(res, 400, { error: 'balance < 0' });
           st.b = nb; pl.state = st; pl.updated = now(); pl.arev++; pl.ver++; await flush(); audit(a.id, 'balance', pl.id, { mode: b.mode, gram: b.gram, result: nb });
           return send(res, 200, { ok: true, balance: nb });
         }
-        if (act === 'state') { if (!validState(b.state)) return send(res, 400, { error: 'bad state' }); pl.state = b.state; pl.updated = now(); pl.arev++; pl.ver++; await flush(); audit(a.id, 'state', pl.id); return send(res, 200, { ok: true }); }
+        if (act === 'state') { if (!validState(b.state)) return send(res, 400, { error: 'bad state' }); pl.state = game.normalize(b.state); pl.updated = now(); pl.arev++; pl.ver++; await flush(); audit(a.id, 'state', pl.id); return send(res, 200, { ok: true }); }
       }
       if (route === 'config') {
         if (req.method === 'GET') return send(res, 200, Object.fromEntries((await B.batch([['SELECT key,value FROM config', []]]))[0].rows.map(r => [r.key, JSON.parse(r.value)])));

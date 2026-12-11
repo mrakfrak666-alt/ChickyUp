@@ -25,6 +25,17 @@
  setInterval(function(){if(!FANUP_SERVER.ok||FANUP_SERVER.banned||last!==null)return;fetch('/api/rev',{headers:hdr()}).then(function(x){if(x.status==403){FANUP_SERVER.banned=true;return}return x.json()}).then(function(d){if(d&&d.arev>FANUP_SERVER.arev){fetch('/api/state',{headers:hdr()}).then(function(x){return x.json()}).then(function(s){if(s.state&&last===null){st.call(localStorage,KEY,JSON.stringify(s.state));location.reload()}})}}).catch(function(){})},60000);
  /* 3. Первый заход нового игрока: отправим то, что есть */
  setTimeout(function(){if(FANUP_SERVER.ok&&!FANUP_SERVER.banned){var l=localStorage.getItem(KEY);if(l&&last===null){try{last=JSON.stringify({state:JSON.parse(l),arev:FANUP_SERVER.arev});push(false)}catch(e){}}}},2500);
+ /* 4. Игровые действия идут через сервер: он сам списывает ставку, выбирает результат и возвращает настоящее состояние */
+ var qq=Promise.resolve();
+ function applyState(st){if(!st||!window.S)return;Object.keys(st).forEach(function(k){window.S[k]=st[k]});try{window.save()}catch(e){}try{var v=document.getElementById('v-inv');if(v&&v.classList.contains('on')&&window.inv)window.inv()}catch(e){}}
+ FANUP_SERVER.act=function(body){
+  var run=function(){return fetch('/api/act',{method:'POST',headers:hdr({'Content-Type':'application/json'}),body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{s:r.status,j:j}})}).then(function(x){
+   if(x.s==403){FANUP_SERVER.banned=true;throw new Error('Доступ закрыт')}
+   if(x.j&&x.j.state)applyState(x.j.state);
+   if(x.s!=200)throw new Error((x.j&&x.j.error)||'Ошибка сервера, попробуй ещё раз');
+   return x.j})};
+  qq=qq.then(run,run);return qq};
+
  /* бан */
  setInterval(function(){if(FANUP_SERVER.banned&&!document.getElementById('fanup-ban')){var d=document.createElement('div');d.id='fanup-ban';d.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b0b1f;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px system-ui;padding:30px';d.textContent='Доступ к игре закрыт';document.body.appendChild(d)}},1000);
 })();
