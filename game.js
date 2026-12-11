@@ -164,7 +164,83 @@ function claim(st, b) {
 }
 
 /* возвращает { error } или { res }. Меняет st. */
-function act(st, b) {
+/* ---- боты (названия как в игре) ---- */
+const BOTS = ['Ice БОТ', 'Fire БОТ', 'Лис БОТ', 'Мороз БОТ', 'Aryan БОТ', 'NBX БОТ', 'Pasha БОТ', 'Vlad БОТ'];
+const ri = (a, b) => a + crypto.randomInt(0, b - a + 1);
+const validBet = (st, a) => { if (!Number.isInteger(a) || a < 10) return 'Минимальная ставка 0,1 Gram'; if (a > st.b) return 'Не хватает Gram'; return null; };
+
+/* ---- битва кейсов ---- */
+function battle(st, b) {
+  const c = b.c, n = b.n; if (!Number.isInteger(c) || !CASES[c]) return { error: 'нет такого кейса' };
+  if (![1, 2, 3].includes(n)) return { error: 'bad' };
+  const p = CASES[c][0] * 3; if (st.b < p) return { error: 'Не хватает Gram' };
+  keepPd(st); st.b -= p; st.tc += 3;
+  const d = [], sums = []; let mx = -1, ties = [];
+  for (let j = 0; j <= n; j++) { const row = [pkc(c), pkc(c), pkc(c)]; d.push(row); const t = row.reduce((a, k) => a + cv(k), 0); sums.push(t); if (t > mx) { mx = t; ties = [j]; } else if (t === mx) ties.push(j); }
+  const w = ties[crypto.randomInt(0, ties.length)];
+  const ks = (w === 0 ? [].concat(...d) : d[0].slice()).sort((a, z) => cv(z) - cv(a));
+  if (w === 0) { ks.forEach(k => addG(st, k)); hist(st, nm(ks[0]) + ' · победа в битве кейсов, ' + ks.length + ' подарков'); }
+  else hist(st, nm(ks[0]) + ' · проигрыш в битве, −' + fmt(p) + ' Gram');
+  return { res: { d, w, p } };
+}
+
+/* ---- джекпот: банк с ботами создаёт сервер, победителя выбирает сервер ---- */
+function jbet(st, b) {
+  const e = validBet(st, b.bet); if (e) return { error: e };
+  if (!st.jp) { const names = BOTS.slice().sort(() => crypto.randomInt(0, 2) - .5).slice(0, 4); st.jp = { my: 0, bots: names.map(n => ({ n, amt: ri(1000, 11000) })) }; }
+  st.b -= b.bet; st.tb++; st.jp.my += b.bet;
+  return { res: { my: st.jp.my, list: st.jp.bots.concat([{ n: 'Ты', amt: st.jp.my }]) } };
+}
+function jspin(st) {
+  const j = st.jp; if (!j) return { error: 'нет ставки' };
+  const list = j.bots.concat([{ n: 'Ты', amt: j.my }]), pot = list.reduce((a, x) => a + x.amt, 0);
+  let r = rnd() * pot, win = list[0]; for (const x of list) { if (r < x.amt) { win = x; break; } r -= x.amt; }
+  const pr = Math.floor(pot * .85); st.jp = null;
+  if (win.n === 'Ты') { st.b += pr; hist(st, '🏆 Джекпот · +' + fmt(pr) + ' Gram'); }
+  return { res: { list, winner: win.n, pot, pr } };
+}
+
+/* ---- Ice vs Fire ---- */
+function pvbet(st, b) {
+  const s = b.side; if (s !== 'ice' && s !== 'fire') return { error: 'bad' };
+  const e = validBet(st, b.bet); if (e) return { error: e };
+  if (!st.pv) { let ice = 0, fire = 0; for (let i = 0; i < 8; i++) { const a = ri(500, 6500), side = i === 0 ? 'ice' : i === 1 ? 'fire' : (crypto.randomInt(0, 2) ? 'ice' : 'fire'); if (side === 'ice') ice += a; else fire += a; } st.pv = { s: null, b: 0, ice, fire }; }
+  const p = st.pv; if (p.s && p.s !== s) return { error: 'Нельзя ставить на обе стороны' };
+  st.b -= b.bet; st.tb++; p.s = s; p.b += b.bet; p[s] += b.bet;
+  return { res: { ice: p.ice, fire: p.fire, my: p.b, side: s } };
+}
+function pvfin(st) {
+  const p = st.pv; if (!p) return { error: 'нет ставки' };
+  const t = p.ice + p.fire, w = rnd() < p.ice / t ? 'ice' : 'fire';
+  const win = p.s === w ? Math.floor(p.b / p[w] * t * .85) : 0; st.b += win; st.pv = null;
+  return { res: { w, win, ice: p.ice, fire: p.fire } };
+}
+
+/* ---- ракета: ставки и выплаты по серверным часам ---- */
+function rkResolve(st, ctx, manual) {
+  const rk = st.rk; if (!rk) return null;
+  const r = ctx.rocket.round(rk.n), now = ctx.now, K = ctx.rocket.K;
+  if (rk.a && r.cp > rk.a && now >= r.L + K * Math.log(rk.a)) return rkPay(st, rk.a);
+  if (manual && now >= r.L && now < r.crashAt) return rkPay(st, Math.exp((now - r.L) / K));
+  if (now >= r.crashAt) { st.rk = null; return { lost: true, cp: r.cp }; }
+  return null;
+}
+function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); st.b += w; st.rk = null; return { win: true, m, w }; }
+function rocket(st, b, ctx) {
+  if (!ctx || !ctx.rocket) return { error: 'ракета недоступна' };
+  if (b.a === 'rbet') {
+    rkResolve(st, ctx, false); if (st.rk) return { error: 'ставка уже есть' };
+    const r = ctx.rocket.at(ctx.now); if (ctx.now >= r.L) return { error: 'Ставки закрыты, дождись следующего раунда' };
+    const e = validBet(st, b.bet); if (e) return { error: e };
+    let a = 0; if (b.auto) { a = +b.auto; if (!(a >= 1.1 && a <= 50)) return { error: 'Автовывод — от 1.10x до 50x' }; a = Math.round(a * 100) / 100; }
+    st.b -= b.bet; st.tb++; st.rk = { n: r.n, b: b.bet, a }; return { res: { n: r.n } };
+  }
+  if (!st.rk) return { error: 'нет ставки' };
+  const x = rkResolve(st, ctx, b.a === 'rcash');
+  return { res: x || { pending: true } };
+}
+
+function act(st, b, ctx) {
   switch (b && b.a) {
     case 'open': { /* открыть кейс */
       const i = b.i; if (!Number.isInteger(i) || !CASES[i]) return { error: 'нет такого кейса' };
@@ -178,6 +254,12 @@ function act(st, b) {
     case 'mnstart': case 'mnpick': case 'mncash': return mines(st, b);
     case 'bstart': case 'bjump': case 'bcash': return bunny(st, b);
     case 'race': return race(st, b);
+    case 'cb': return battle(st, b);
+    case 'jbet': return jbet(st, b);
+    case 'jspin': return jspin(st);
+    case 'pvbet': return pvbet(st, b);
+    case 'pvfin': return pvfin(st);
+    case 'rbet': case 'rcash': case 'rsettle': return rocket(st, b, ctx);
     case 'daily': return daily(st);
     case 'claim': return claim(st, b);
     case 'keep': keepPd(st); return { res: {} };

@@ -6,6 +6,8 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const store = require('./store');
 const game = require('./game');
+const rocketLib = require('./rocket');
+let ROCKET = null;
 
 /* ---------- настройки (.env или переменные окружения) ---------- */
 try {
@@ -220,10 +222,15 @@ const server = http.createServer(async (req, res) => {
       const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
       const body = await readBody(req, 4096); /* сначала читаем запрос, дальше до записи результата нет пауз: два запроса не перемешаются */
       if (!pl.state || !pl.state.srv) pl.state = game.normalize(pl.state);
-      const r = game.act(pl.state, body);
+      const r = game.act(pl.state, body, { rocket: ROCKET, now: Date.now() });
       if (r.error) return send(res, 400, { error: r.error, state: game.pub(pl.state) });
       pl.updated = now(); pl.pend++; pl.ver++;
       return send(res, 200, { state: game.pub(pl.state), res: r.res });
+    }
+    if (req.method === 'GET' && p === '/api/rocket') {
+      if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      return send(res, 200, ROCKET.info(Date.now()));
     }
     if (req.method === 'GET' && p === '/api/deposit/info') {
       if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
@@ -269,7 +276,7 @@ const server = http.createServer(async (req, res) => {
         if (act === 'state') { if (!validState(b.state)) return send(res, 400, { error: 'bad state' }); pl.state = game.normalize(b.state); pl.updated = now(); pl.arev++; pl.ver++; await flush(); audit(a.id, 'state', pl.id); return send(res, 200, { ok: true }); }
       }
       if (route === 'config') {
-        if (req.method === 'GET') return send(res, 200, Object.fromEntries((await B.batch([['SELECT key,value FROM config', []]]))[0].rows.map(r => [r.key, JSON.parse(r.value)])));
+        if (req.method === 'GET') return send(res, 200, Object.fromEntries((await B.batch([['SELECT key,value FROM config WHERE key NOT LIKE \'rk.%\'', []]]))[0].rows.map(r => [r.key, JSON.parse(r.value)])));
         if (req.method === 'POST') { const b = await readBody(req, 64 * 1024); if (!/^[\w.-]{1,64}$/.test(b.key || '')) return send(res, 400, { error: 'bad key' });
           if (b.delete) await B.batch([['DELETE FROM config WHERE key=?', [b.key]]]); else await B.batch([['INSERT INTO config(key,value,updated) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated=excluded.updated', [b.key, JSON.stringify(b.value), now()]]]);
           await loadCfg(); audit(a.id, 'config', b.key, b.delete ? { deleted: true } : { value: b.value }); return send(res, 200, { ok: true }); }
@@ -307,6 +314,13 @@ async function main() {
     const c = (await B.batch([["SELECT value FROM config WHERE key='dep.since'", []]]))[0].rows[0];
     if (c) depSince = +JSON.parse(c.value); else { depSince = now() - 120000; await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('dep.since',?,?)", [JSON.stringify(depSince), now()]]]); }
   } catch (e) { depSince = now() - 120000; }
+  try { /* секрет ракеты живёт только на сервере */
+    const q = async k => (await B.batch([['SELECT value FROM config WHERE key=?', [k]]]))[0].rows[0];
+    let sec = await q('rk.secret'), ep = await q('rk.epoch');
+    if (!sec) { await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('rk.secret',?,?)", [JSON.stringify(require('node:crypto').randomBytes(32).toString('hex')), now()]]]); sec = await q('rk.secret'); }
+    if (!ep) { await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('rk.epoch',?,?)", [JSON.stringify(now() - 60000), now()]]]); ep = await q('rk.epoch'); }
+    ROCKET = rocketLib.make(JSON.parse(sec.value), +JSON.parse(ep.value));
+  } catch (e) { console.error('rocket init:', e.message); ROCKET = rocketLib.make(require('node:crypto').randomBytes(32).toString('hex'), now()); }
   setInterval(flush, FLUSH_MS).unref();
   setInterval(pollDeposits, +process.env.DEP_POLL_MS || 10000).unref();
   setTimeout(pollDeposits, 3000).unref();
