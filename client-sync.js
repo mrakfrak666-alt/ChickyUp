@@ -67,33 +67,44 @@
   fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(i){if(!i.address)throw 0;draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
  }
  function draw(i){
-  var ov=el('div','position:fixed;inset:0;z-index:99990;background:rgba(5,5,20,.82);display:flex;align-items:flex-end;justify-content:center');
-  var c=el('div','width:100%;max-width:460px;max-height:92vh;overflow:auto;background:#15173a;color:#fff;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom,0px));font:500 15px system-ui;box-sizing:border-box');
+  if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:linear-gradient(135deg,#ffd23d,#ff9d3d)!important;color:#1a1033!important;border-color:transparent!important}';document.head.appendChild(st0)}
+  var ov=el('div','position:fixed;inset:0;z-index:99990;background:rgba(4,4,18,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;animation:dpFade .2s');
+  var c=el('div','width:100%;max-width:460px;max-height:94vh;overflow:auto;background:linear-gradient(180deg,#1d1f4a,#12132f 60%);color:#fff;border-radius:26px 26px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));font:500 15px system-ui;box-sizing:border-box;box-shadow:0 -10px 40px rgba(0,0,0,.5);border-top:1px solid rgba(255,255,255,.1);animation:dpUp .28s cubic-bezier(.2,.8,.25,1)');c.id='dpSheet';
   ov.appendChild(c);
   function close(){clearInterval(poll);ov.remove()}
   ov.addEventListener('click',function(e){if(e.target===ov)close()});
-  var h=el('div','display:flex;justify-content:space-between;align-items:center;margin-bottom:12px');
-  h.appendChild(el('div','font-weight:800;font-size:20px','Пополнение в TON'));var x=el('button','background:none;border:0;color:#9a9bd0;font-size:26px;cursor:pointer','×');x.onclick=close;h.appendChild(x);c.appendChild(h);
-  c.appendChild(el('div','color:#9a9bd0;margin-bottom:12px','Курс: 1 TON = '+i.rate+' Gram. Минимум: '+i.min+' TON. Монеты приходят на баланс сами, обычно за 10–30 секунд.'));
-  var row=el('div','display:flex;gap:8px;margin-bottom:10px'),inp=el('input','flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid #34376a;background:#0e1030;color:#fff;font:700 18px system-ui');inp.type='number';inp.inputMode='decimal';inp.step='any';inp.min=i.min;inp.value='1';row.appendChild(inp);
-  [0.5,1,5,10].forEach(function(v){var q=el('button','padding:0 12px;border-radius:12px;border:1px solid #34376a;background:#1e2150;color:#fff;font-weight:700;cursor:pointer',String(v));q.onclick=function(){inp.value=v;upd()};row.appendChild(q)});
-  c.appendChild(row);
-  var get=el('div','margin-bottom:12px;font-weight:700;color:#ffd23d');c.appendChild(get);
-  var pay=el('button','width:100%;padding:14px;border-radius:14px;border:0;font:800 16px system-ui;color:#1a1033;background:linear-gradient(135deg,#ffd23d,#ff9d3d);cursor:pointer;margin-bottom:8px','Оплатить в Tonkeeper');
-  var pay2=el('button','width:100%;padding:12px;border-radius:14px;border:1px solid #34376a;background:#1e2150;color:#fff;font:700 15px system-ui;cursor:pointer;margin-bottom:14px','Другой кошелёк (ton://)');
+  c.appendChild(el('div','width:42px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:0 auto 14px'));
+  var h=el('div','display:flex;align-items:center;gap:12px;margin-bottom:16px');
+  h.appendChild(el('div','width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#2aa6e0,#6a5cff);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 6px 18px rgba(106,92,255,.45)','💎'));
+  var ht=el('div','flex:1;min-width:0');ht.appendChild(el('div','font-weight:800;font-size:20px;line-height:1.15','Пополнение'));ht.appendChild(el('div','color:#9a9bd0;font-size:13px;margin-top:2px','1 TON = '+i.rate+' Gram · от '+i.min+' TON'));h.appendChild(ht);
+  var x=el('button','width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#cfd0f0;font-size:20px;line-height:1;cursor:pointer;padding:0','×');x.setAttribute('aria-label','Закрыть');x.onclick=close;h.appendChild(x);c.appendChild(h);
+  /* сумма */
+  var card=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 16px;margin-bottom:10px');
+  card.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Сумма'));
+  var ir=el('div','display:flex;align-items:baseline;gap:8px'),inp=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:800 34px system-ui;padding:0');inp.type='number';inp.inputMode='decimal';inp.step='any';inp.min=i.min;inp.value='1';ir.appendChild(inp);ir.appendChild(el('div','font:800 18px system-ui;color:#6fb1fc','TON'));card.appendChild(ir);
+  var get=el('div','margin-top:6px;font-weight:700;font-size:15px;color:#ffd23d');card.appendChild(get);c.appendChild(card);
+  var chs=el('div','display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px'),chb=[];
+  [0.5,1,5,10].forEach(function(v){var q=el('button','padding:11px 0;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#fff;font:700 15px system-ui;cursor:pointer',String(v));q.className='dpch';q.onclick=function(){inp.value=v;upd()};chs.appendChild(q);chb.push([q,v])});c.appendChild(chs);
+  var pay=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#1a1033;background:linear-gradient(135deg,#ffd23d,#ff9d3d);box-shadow:0 8px 24px rgba(255,157,61,.35);cursor:pointer;margin-bottom:8px','Оплатить в Tonkeeper');
+  var pay2=el('button','width:100%;padding:13px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e6e7ff;font:700 15px system-ui;cursor:pointer;margin-bottom:12px','Другой кошелёк');
   c.appendChild(pay);c.appendChild(pay2);
   function nano(){var v=parseFloat(String(inp.value).replace(',','.'));return isFinite(v)&&v>0?Math.round(v*1e9):0}
   function ok(){var n=nano();return n>=Math.round(i.min*1e9)}
-  function upd(){var n=nano();get.textContent=ok()?('Получишь: '+(n/1e9*i.rate).toFixed(2).replace('.',',')+' Gram'):'Минимальная сумма — '+i.min+' TON';pay.style.opacity=pay2.style.opacity=ok()?1:.5}
+  function upd(){var n=nano();get.textContent=ok()?('≈ '+(n/1e9*i.rate).toFixed(2).replace('.',',')+' Gram на баланс'):'Минимум — '+i.min+' TON';get.style.color=ok()?'#ffd23d':'#ff9d9d';pay.style.opacity=pay2.style.opacity=ok()?1:.45;chb.forEach(function(p){p[0].classList.toggle('on',parseFloat(String(inp.value).replace(',','.'))===p[1])})}
   inp.oninput=upd;upd();
   function url(s){return s+'transfer/'+i.address+'?amount='+nano()+'&text='+encodeURIComponent(i.comment)}
   pay.onclick=function(){if(!ok())return;link(url('https://app.tonkeeper.com/'));wait()};
   pay2.onclick=function(){if(!ok())return;location.href=url('ton://');wait()};
-  c.appendChild(el('div','font-weight:700;margin-bottom:6px','Или переведи вручную'));
-  function field(lbl,val){var f=el('div','display:flex;gap:8px;align-items:center;margin-bottom:8px;background:#0e1030;border-radius:12px;padding:10px');var t=el('div','flex:1;min-width:0;word-break:break-all;font:600 13px ui-monospace,monospace',val);var k=el('button','border:0;border-radius:10px;padding:8px 10px;background:#34376a;color:#fff;font-weight:700;cursor:pointer','Копировать');k.onclick=function(){copy(val,k)};f.appendChild(el('div','color:#9a9bd0;font-size:12px;width:78px',lbl));f.appendChild(t);f.appendChild(k);c.appendChild(f)}
+  /* вручную: свёрнуто */
+  var man=el('div','border-top:1px solid rgba(255,255,255,.08);padding-top:10px');
+  var mh=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;background:none;border:0;color:#cfd0f0;font:700 14px system-ui;padding:6px 0;cursor:pointer','');mh.appendChild(el('span','','Перевести вручную'));var ar=el('span','transition:transform .2s;color:#9a9bd0','▾');mh.appendChild(ar);man.appendChild(mh);
+  var mb=el('div','display:none;padding-top:8px');man.appendChild(mb);
+  mh.onclick=function(){var o=mb.style.display!=='none';mb.style.display=o?'none':'block';ar.style.transform=o?'':'rotate(180deg)'};
+  function field(lbl,val){var f=el('div','margin-bottom:8px;background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px');f.appendChild(el('div','color:#9a9bd0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px',lbl));var r=el('div','display:flex;gap:10px;align-items:center');r.appendChild(el('div','flex:1;min-width:0;word-break:break-all;font:600 13px/1.35 ui-monospace,monospace',val));var k=el('button','border:0;border-radius:10px;padding:9px 12px;background:#34376a;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none','Копировать');k.onclick=function(){copy(val,k)};r.appendChild(k);f.appendChild(r);mb.appendChild(f)}
   field('Адрес',i.address);field('Комментарий',i.comment);
-  c.appendChild(el('div','color:#ff9d9d;font-size:13px;margin-top:4px','Комментарий обязателен: по нему мы понимаем, кому зачислить монеты. Без него платёж не засчитается автоматически.'));
-  var st=el('div','margin-top:12px;color:#9a9bd0;text-align:center');c.appendChild(st);
+  mb.appendChild(el('div','color:#ffb3b3;background:rgba(255,93,108,.1);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4','Комментарий обязателен: по нему мы понимаем, кому зачислить монеты. Без него платёж не засчитается автоматически.'));
+  c.appendChild(man);
+  var st=el('div','margin-top:12px;color:#9a9bd0;text-align:center;font-size:14px;min-height:18px');c.appendChild(st);
   function wait(){st.textContent='⏳ Ждём платёж…';clearInterval(poll);var t0=Date.now();
    poll=setInterval(function(){if(Date.now()-t0>20*60e3){clearInterval(poll);st.textContent='Платёж пока не найден. Он зачислится сам, как только придёт.';return}
     fetch('/api/rev',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(d){
