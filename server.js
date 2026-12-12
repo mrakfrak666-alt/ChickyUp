@@ -273,14 +273,16 @@ const server = http.createServer(async (req, res) => {
       const me = await ensurePlayer(u); if (me.banned) return send(res, 403, { banned: true });
       await flush();
       const bal = "CAST(COALESCE(json_extract(state,'$.b'),0) AS REAL)";
-      const rows = (await B.batch([[`SELECT id,name,${bal} bal FROM players WHERE banned=0 AND ${bal}>0 ORDER BY bal DESC, created LIMIT 50`, []]]))[0].rows;
-      const short = n => (String(n || '').trim().split(/\s+/)[0] || 'Игрок').slice(0, 12);
-      const list = rows.map((r, i) => ({ n: short(r.name), b: Math.floor(r.bal), me: r.id === me.id, i }));
+      const rows = (await B.batch([[`SELECT id,name,username,${bal} bal FROM players WHERE banned=0 AND ${bal}>0 ORDER BY bal DESC, created LIMIT 50`, []]]))[0].rows;
+      /* имя из одних значков или редких символов телефон рисует квадратиком: берём @ник, а без него «Игрок» */
+      const word = v => (String(v || '').normalize('NFKC').match(/(?:(?![\u115F\u1160\u3164\uFFA0])[\p{sc=Latin}\p{sc=Cyrillic}\p{sc=Greek}\p{sc=Armenian}\p{sc=Georgian}\p{sc=Hebrew}\p{sc=Arabic}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}0-9_])+/u) || [''])[0];
+      const short = r => (word(r.name) || word(r.username) || 'Игрок').slice(0, 12);
+      const list = rows.map((r, i) => ({ n: short(r), b: Math.floor(r.bal), me: r.id === me.id, i }));
       let place = list.findIndex(x => x.me);
       if (place < 0) { /* меня нет в первой полусотне или на балансе пусто */
         const mine = Math.floor((me.state && +me.state.b) || 0);
         place = (await B.batch([[`SELECT COUNT(*) n FROM players WHERE banned=0 AND id<>? AND ${bal}>?`, [me.id, mine]]]))[0].rows[0].n;
-        list.push({ n: short(me.name), b: mine, me: true, i: place });
+        list.push({ n: short(me), b: mine, me: true, i: place });
       }
       return send(res, 200, { list, me: place });
     }
