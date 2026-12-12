@@ -74,6 +74,8 @@ async function open(env) {
   await be.batch(SCHEMA.map(s => [s, []]));
   try { await be.batch([['ALTER TABLE players ADD COLUMN photo TEXT', []]]); } catch (e) { /* колонка уже есть */ }
   try { await be.batch([['ALTER TABLE players ADD COLUMN arev INTEGER NOT NULL DEFAULT 0', []]]); } catch (e) { /* колонка уже есть */ }
+  try { await be.batch([["ALTER TABLE withdrawals ADD COLUMN cur TEXT NOT NULL DEFAULT 'gram'", []]]); } catch (e) { /* колонка уже есть */ }
+  try { await be.batch([['ALTER TABLE withdrawals ADD COLUMN amount REAL', []]]); } catch (e) { /* колонка уже есть */ }
   return be;
 }
 module.exports = { open, sqliteBackend, tursoBackend };

@@ -329,22 +329,35 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 2048); /* сначала читаем запрос, дальше до списания нет пауз */
       const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
       if (testmode.get(u.id)) return send(res, 400, { error: 'Выключи тест-режим, чтобы вывести' });
-      const coins = body.coins, addr = String(body.addr || '').trim(), st = pl.state;
+      const cur = ['usdt', 'stars'].includes(body.cur) ? body.cur : 'gram';
+      const addr = String(body.addr || '').trim(), st = pl.state;
       if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
+      let coins = body.coins, amount = null;
+      if (cur !== 'gram') {
+        /* игрок вводит сумму сразу в USDT/Stars, Gram считаем по курсу (до списания) */
+        amount = body.amount;
+        if (typeof amount !== 'number' || !(amount > 0) || !(amount < 1e9) || (cur === 'stars' ? !Number.isInteger(amount) : Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-6)) return send(res, 400, { error: 'Неверная сумма' });
+        const rate = await PAY.usdPerGram();
+        if (!(rate > 0)) return send(res, 503, { error: 'Курс временно недоступен, попробуй позже' });
+        coins = Math.ceil(amount * (cur === 'stars' ? PAY.STARS_USD : 1) / rate * 100 - 1e-7);
+        if (Number.isInteger(body.coins) && coins > body.coins * 1.02) return send(res, 409, { error: 'Курс изменился, открой вывод заново' });
+      }
       if (!Number.isInteger(coins) || coins < WD_MIN) return send(res, 400, { error: 'Минимум для вывода — ' + fmtG(WD_MIN) + ' Gram' });
-      if (!validAddr(addr)) return send(res, 400, { error: 'Неверный адрес TON-кошелька' });
+      if (cur === 'stars' ? !/^@?[A-Za-z][A-Za-z0-9_]{3,31}$/.test(addr) : !validAddr(addr)) return send(res, 400, { error: cur === 'stars' ? 'Укажи @username в Telegram' : 'Неверный адрес TON-кошелька' });
       if (st.b < coins) return send(res, 400, { error: 'Не хватает Gram' });
       st.b -= coins; pl.ver++; pl.updated = now(); /* списали сразу, до любых ожиданий */
       const refund = () => { st.b += coins; pl.ver++; };
       try {
         const cnt = (await B.batch([["SELECT COUNT(*) c FROM withdrawals WHERE player=? AND status='pending'", [pl.id]]]))[0].rows[0].c;
         if (cnt >= 3) { refund(); return send(res, 400, { error: 'Уже есть 3 необработанные заявки, дождись выплаты' }); }
-        const nano = Math.round(coins * 1e7 / GRAM_PER_TON);
-        const ins = (await B.batch([["INSERT INTO withdrawals(player,coins,nano,addr,status,created) VALUES(?,?,?,?,'pending',?)", [pl.id, coins, nano, addr, now()]]]))[0];
+        const nano = cur === 'gram' ? Math.round(coins * 1e7 / GRAM_PER_TON) : 0;
+        const payout = cur === 'gram' ? (nano / 1e9) + ' TON' : amount + (cur === 'usdt' ? ' USDT (сеть TON)' : ' Stars');
+        const to = cur === 'stars' ? '@' + addr.replace(/^@/, '') : addr;
+        const ins = (await B.batch([["INSERT INTO withdrawals(player,coins,nano,addr,status,created,cur,amount) VALUES(?,?,?,?,'pending',?,?,?)", [pl.id, coins, nano, to, now(), cur, amount]]]))[0];
         const t0 = now(); void ins; const id = ((await B.batch([['SELECT MAX(id) id FROM withdrawals WHERE player=?', [pl.id]]]))[0].rows[0] || {}).id || null;
         st.h = [('💸 Вывод · −' + fmtG(coins) + ' Gram (заявка' + (id ? ' #' + id : '') + ')')].concat(st.h || []).slice(0, 40); pl.ver++;
-        await flush(); audit('system', 'withdraw-request', pl.id, { id, coins, addr });
-        tgNotify('💸 Заявка на вывод' + (id ? ' #' + id : '') + '\nИгрок: ' + (pl.name || '') + ' (' + pl.id + ')\nСумма: ' + fmtG(coins) + ' Gram = ' + (nano / 1e9) + ' TON\nАдрес: ' + addr + '\nОплатить и отметить: админка → «Выводы»');
+        await flush(); audit('system', 'withdraw-request', pl.id, { id, coins, cur, amount, addr: to });
+        tgNotify('💸 Заявка на вывод' + (id ? ' #' + id : '') + '\nИгрок: ' + (pl.name || '') + ' (' + pl.id + ')\nСумма: ' + fmtG(coins) + ' Gram = ' + payout + (cur === 'stars' ? '\nПолучатель: ' : '\nАдрес: ') + to + '\nОплатить и отметить: админка → «Выводы»');
         return send(res, 200, { ok: true, state: game.pub(st) });
       } catch (e) { refund(); console.error('withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
     }
@@ -385,7 +398,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/withdrawals' && req.method === 'GET') {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
-      return send(res, 200, (await B.batch([['SELECT id,coins,nano,addr,status,created FROM withdrawals WHERE player=? ORDER BY id DESC LIMIT 10', [u.id]]]))[0].rows);
+      return send(res, 200, (await B.batch([['SELECT id,coins,nano,addr,status,created,cur,amount FROM withdrawals WHERE player=? ORDER BY id DESC LIMIT 10', [u.id]]]))[0].rows);
     }
     if (req.method === 'GET' && p === '/api/deposit/info') {
       if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
@@ -527,7 +540,7 @@ const server = http.createServer(async (req, res) => {
         }
         audit(a.id, 'gift-withdraw-' + to, w.player, { id, name: w.name, note }); return send(res, 200, { ok: true });
       }
-      if (req.method === 'GET' && route === 'withdrawals') return send(res, 200, { rate: GRAM_PER_TON, list: (await B.batch([['SELECT w.id,w.player,w.coins,w.nano,w.addr,w.status,w.created,w.done,w.note,p.name,p.username FROM withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
+      if (req.method === 'GET' && route === 'withdrawals') return send(res, 200, { rate: GRAM_PER_TON, list: (await B.batch([['SELECT w.id,w.player,w.coins,w.nano,w.addr,w.status,w.created,w.done,w.note,w.cur,w.amount,p.name,p.username FROM withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
       if (req.method === 'POST' && (m = /^withdrawal\/(\d{1,12})\/(paid|reject)$/.exec(route))) {
         const b = await readBody(req, 2048), id = +m[1], w = (await B.batch([['SELECT * FROM withdrawals WHERE id=?', [id]]]))[0].rows[0]; if (!w) return send(res, 404, { error: 'нет заявки' });
         const to = m[2] === 'paid' ? 'paid' : 'rejected', note = String(b.note || '').slice(0, 200);
