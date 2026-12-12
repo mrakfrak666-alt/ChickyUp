@@ -186,6 +186,14 @@ function validAddr(a) {
   return crc16(b.subarray(0, 34)) === ((b[34] << 8) | b[35]);
 }
 async function tgNotify(text) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
+async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
+let BC = null; /* рассылка: идёт в фоне */
+async function runBroadcast(text, admin) {
+  const ids = (await B.batch([['SELECT id FROM players WHERE banned=0', []]]))[0].rows.map(r => r.id);
+  BC = { total: ids.length, sent: 0, fail: 0, done: false, started: now() };
+  for (const id of ids) { if (await tgSend(id, text)) BC.sent++; else BC.fail++; await new Promise(r => setTimeout(r, 60)); }
+  BC.done = true; audit(admin, 'broadcast', 'all', { sent: BC.sent, fail: BC.fail, text: text.slice(0, 200) });
+}
 let depSince = 0;
 async function handleTx(t) {
   const m = t && t.in_msg;
@@ -315,7 +323,7 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/admin/api/')) {
       if (limited(ip, 300)) return send(res, 429, { error: 'rate' });
       const a = authAdmin(req); if (!a) return send(res, 401, { error: 'auth' });
-      const route = p.slice('/admin/api/'.length);
+      const route = p.slice('/admin/api/'.length); let m0;
       if (req.method === 'GET' && route === 'stats') {
         await flush(); const t = now();
         const r = (await B.batch([[`SELECT COUNT(*) n, COALESCE(SUM(banned),0) bn, COALESCE(SUM(CASE WHEN last_seen>? THEN 1 ELSE 0 END),0) d1, COALESCE(SUM(CASE WHEN last_seen>? THEN 1 ELSE 0 END),0) d7, COALESCE(SUM(CASE WHEN created>? THEN 1 ELSE 0 END),0) new1, COALESCE(SUM(CAST(json_extract(state,'$.b') AS REAL)),0) tb FROM players`, [t - 86400e3, t - 7 * 86400e3, t - 86400e3]]]))[0].rows[0];
@@ -328,6 +336,61 @@ const server = http.createServer(async (req, res) => {
           .map(r => ({ id: r.id, name: r.name, username: r.username, banned: !!r.banned, created: r.created, lastSeen: r.last_seen, saves: r.saves, balance: r.bal, deposited: r.dep }));
         if (s) rows = rows.filter(r => (r.id + ' ' + (r.name || '') + ' ' + (r.username || '')).toLowerCase().includes(s));
         return send(res, 200, { total: rows.length, players: rows.slice(0, 200) });
+      }
+      if (req.method === 'GET' && route === 'finance') {
+        await flush(); const t = now(), d1 = t - 86400e3, d7 = t - 7 * 86400e3;
+        const r = await B.batch([
+          ["SELECT COUNT(*) n, COALESCE(SUM(coins),0) c, COALESCE(SUM(CASE WHEN ts>? THEN coins ELSE 0 END),0) c1, COALESCE(SUM(CASE WHEN ts>? THEN coins ELSE 0 END),0) c7, COUNT(DISTINCT player) pl FROM deposits WHERE status='credited'", [d1, d7]],
+          ["SELECT status, COUNT(*) n, COALESCE(SUM(coins),0) c FROM withdrawals GROUP BY status", []],
+          ["SELECT COALESCE(SUM(CAST(json_extract(state,'$.b') AS REAL)),0) b FROM players", []],
+          ["SELECT COUNT(*) n FROM deposits WHERE status IN ('unmatched','small')", []]]);
+        const w = {}; r[1].rows.forEach(x => { w[x.status] = { n: x.n, c: Number(x.c) }; });
+        const dep = r[0].rows[0];
+        return send(res, 200, { rate: GRAM_PER_TON, dep: { n: dep.n, c: Number(dep.c), c1: Number(dep.c1), c7: Number(dep.c7), players: dep.pl }, wd: w, balances: Math.round(r[2].rows[0].b), unmatched: r[3].rows[0].n });
+      }
+      if (req.method === 'GET' && route === 'games') {
+        await flush(); const since = new Date(now() - 13 * 86400e3).toISOString().slice(0, 10);
+        const r = await B.batch([
+          ["SELECT j.key g, COUNT(*) pl, COALESCE(SUM(json_extract(j.value,'$[0]')),0) t, COALESCE(SUM(json_extract(j.value,'$[1]')),0) p FROM players, json_each(players.state,'$.stats.gt') j GROUP BY j.key", []],
+          ["SELECT j.key d, COALESCE(SUM(json_extract(j.value,'$.t')),0) t, COALESCE(SUM(json_extract(j.value,'$.p')),0) p, COALESCE(SUM(json_extract(j.value,'$.n')),0) n, COUNT(*) pl FROM players, json_each(players.state,'$.stats.d') j WHERE j.key>=? GROUP BY j.key ORDER BY j.key", [since]],
+          ["SELECT id,name,username,CAST(COALESCE(json_extract(state,'$.stats.t'),0) AS REAL) t,CAST(COALESCE(json_extract(state,'$.stats.p'),0) AS REAL) p FROM players ORDER BY t DESC LIMIT 10", []]]);
+        return send(res, 200, { games: r[0].rows.map(x => ({ g: x.g, players: x.pl, t: Number(x.t), p: Number(x.p) })), days: r[1].rows.map(x => ({ d: x.d, t: Number(x.t), p: Number(x.p), n: Number(x.n), players: x.pl })), top: r[2].rows });
+      }
+      if (req.method === 'GET' && route === 'export.csv') {
+        await flush();
+        const rows = (await B.batch([["SELECT id,name,username,banned,created,last_seen,CAST(COALESCE(json_extract(state,'$.b'),0) AS REAL) bal,(SELECT COALESCE(SUM(coins),0) FROM deposits d WHERE d.player=players.id AND d.status='credited') dep,(SELECT COALESCE(SUM(coins),0) FROM withdrawals w WHERE w.player=players.id AND w.status='paid') wd FROM players ORDER BY created", []]]))[0].rows;
+        const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', iso = t => t ? new Date(t).toISOString() : '';
+        const csv = '\ufeffid;name;username;banned;created;last_seen;balance_gram;deposited_gram;withdrawn_gram\n' + rows.map(x => [x.id, x.name, x.username, x.banned, iso(x.created), iso(x.last_seen), (x.bal / 100).toFixed(2), (x.dep / 100).toFixed(2), (x.wd / 100).toFixed(2)].map(q).join(';')).join('\n');
+        res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="chickyup-players.csv"', 'Cache-Control': 'no-store' }); return res.end(csv);
+      }
+      if (route === 'broadcast') {
+        if (req.method === 'POST') {
+          const text = String((await readBody(req, 8192)).text || '').trim().slice(0, 3500);
+          if (!text) return send(res, 400, { error: 'пустое сообщение' });
+          if (!BOT_TOKEN) return send(res, 400, { error: 'BOT_TOKEN не задан' });
+          if (BC && !BC.done) return send(res, 409, { error: 'рассылка уже идёт' });
+          runBroadcast(text, a.id).catch(e => { console.error('broadcast', e.message); if (BC) BC.done = true; });
+        }
+        return send(res, 200, BC || { none: true });
+      }
+      if ((m0 = /^player\/([\w-]+)\/money$/.exec(route)) && req.method === 'GET') {
+        const r = await B.batch([["SELECT coins,nano,ts,status FROM deposits WHERE player=? ORDER BY ts DESC LIMIT 20", [m0[1]]], ['SELECT id,coins,status,created FROM withdrawals WHERE player=? ORDER BY id DESC LIMIT 20', [m0[1]]]]);
+        return send(res, 200, { dep: r[0].rows, wd: r[1].rows });
+      }
+      if (req.method === 'POST' && (m0 = /^player\/([\w-]+)\/(gift|message)$/.exec(route))) {
+        const pl = await loadPlayer(m0[1]); if (!pl) return send(res, 404, { error: 'no player' });
+        const b = await readBody(req, 8192);
+        if (m0[2] === 'gift') {
+          const c = Math.round(+b.gram * 100); if (!(c > 0 && c <= 1e9)) return send(res, 400, { error: 'неверная сумма' });
+          const note = String(b.note || '').trim().slice(0, 60);
+          await creditPlayer(pl, c, '🎁 Бонус от админа' + (note ? ' (' + note + ')' : ''));
+          audit(a.id, 'gift', pl.id, { gram: c / 100, note });
+          if (b.notify) tgSend(pl.id, '🎁 Тебе начислен бонус ' + fmtG(c) + ' Gram в ChickyUp!' + (note ? '\n' + note : ''));
+          return send(res, 200, { ok: true });
+        }
+        const text = String(b.text || '').trim().slice(0, 3500); if (!text) return send(res, 400, { error: 'пустое сообщение' });
+        const ok = await tgSend(pl.id, text); audit(a.id, 'message', pl.id, { ok, text: text.slice(0, 200) });
+        return ok ? send(res, 200, { ok: true }) : send(res, 400, { error: 'не доставлено (игрок не запускал бота или его заблокировал)' });
       }
       if (route === 'testmode') { /* только для своих админских аккаунтов, выбрать другого игрока нельзя */
         if (req.method === 'POST') {
