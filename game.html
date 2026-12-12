@@ -2321,6 +2321,7 @@ function set(e,t){if(e&&e.textContent!==t)e.textContent=t}
 function draw(){
  var on=cur!=='gram';
  if(on){if(bx.parentNode!==pill){pill.appendChild(bx);pill.appendChild(bu)}set(bx,'≈ '+conv(cur));set(bu,C[cur].u)}
+ else{bx.remove();bu.remove()}
  pill.classList.toggle('cur-on',on);
  var h=document.getElementById('hbal');if(h){var hx=document.getElementById('hbx');if(!hx){hx=document.createElement('span');hx.id='hbx';h.parentNode.appendChild(hx)}h.parentNode.classList.toggle('cur-hero',on);hx.style.display=on?'':'none';set(hx,on?'≈ '+conv(cur)+' '+C[cur].u:'')}
  m.querySelectorAll('[data-c]').forEach(function(b){var k=b.dataset.c;b.classList.toggle('on',k===cur);set(b.querySelector('b'),(k==='gram'?'':'≈ ')+conv(k))});
