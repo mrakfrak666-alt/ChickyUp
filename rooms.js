@@ -58,9 +58,9 @@ function make(epoch) {
     if (r.g === 'jp') return R.L[R.wi].pid === pid ? R.pr : 0;
     return b.side === R.w ? Math.floor(b.amt / R[R.w] * R.t * .85) : 0;
   }
-  function view(g, now, pid) {
+  function view(g, now, pid, photoOf) {
     const n = rno(g, now), r = get(g, n), el = now - r.start, closed = el >= CFG[g].bet, e = Math.min(el, CFG[g].bet);
-    const L = closed ? result(r).L : entries(r, e), me = L.map(x => ({ n: x.n, side: x.side, amt: x.amt, me: !!pid && x.pid === pid }));
+    const L = closed ? result(r).L : entries(r, e), me = L.map(x => ({ n: x.n, side: x.side, amt: x.amt, me: !!pid && x.pid === pid, p: x.pid && photoOf ? photoOf(x.pid) : '' }));
     const o = { r: n, now, phase: closed ? 'r' : 'b', left: closed ? per(g) - el : CFG[g].bet - el, list: me };
     const b = r.bets.get(pid), pv = g === 'pv';
     if (pv) { const ice = L.filter(x => x.side === 'ice').reduce((a, x) => a + x.amt, 0); o.ice = ice; o.fire = L.reduce((a, x) => a + x.amt, 0) - ice; }

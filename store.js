@@ -72,6 +72,7 @@ const SCHEMA = [
 async function open(env) {
   const be = env.TURSO_URL && env.TURSO_TOKEN ? tursoBackend(env.TURSO_URL, env.TURSO_TOKEN) : sqliteBackend(env.DATA_DIR);
   await be.batch(SCHEMA.map(s => [s, []]));
+  try { await be.batch([['ALTER TABLE players ADD COLUMN photo TEXT', []]]); } catch (e) { /* колонка уже есть */ }
   try { await be.batch([['ALTER TABLE players ADD COLUMN arev INTEGER NOT NULL DEFAULT 0', []]]); } catch (e) { /* колонка уже есть */ }
   return be;
 }

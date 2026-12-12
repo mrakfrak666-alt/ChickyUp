@@ -40,7 +40,7 @@ const FLUSH_MS = +process.env.FLUSH_MS || (process.env.TURSO_URL ? 20000 : 5000)
 const now = () => Date.now();
 let B; /* хранилище, открывается в main() */
 const cache = new Map();
-const rowToP = r => ({ id: r.id, name: r.name, username: r.username, state: r.state ? JSON.parse(r.state) : null, banned: !!r.banned, created: r.created, updated: r.updated, last_seen: r.last_seen, saves: r.saves, arev: r.arev, ver: 0, flushed: 0, pend: 0, seenSaved: r.last_seen });
+const rowToP = r => ({ id: r.id, name: r.name, username: r.username, photo: r.photo || '', state: r.state ? JSON.parse(r.state) : null, banned: !!r.banned, created: r.created, updated: r.updated, last_seen: r.last_seen, saves: r.saves, arev: r.arev, ver: 0, flushed: 0, pend: 0, seenSaved: r.last_seen });
 async function loadPlayer(id) {
   let p = cache.get(id); if (p) return p;
   const r = (await B.batch([['SELECT * FROM players WHERE id=?', [id]]]))[0].rows[0];
@@ -56,6 +56,7 @@ async function ensurePlayer(u) {
     p = await loadPlayer(u.id);
   }
   p.last_seen = t; if (u.name) p.name = u.name; if (u.username !== undefined) p.username = u.username;
+  if (u.photo !== undefined && u.photo !== p.photo) { p.photo = u.photo; p.ver++; }
   if (t - p.seenSaved > 5 * 60e3) p.ver++; /* «был в сети» записываем не чаще раза в 5 минут */
   return p;
 }
@@ -66,7 +67,7 @@ async function flush() {
     try {
       const dirty = [...cache.values()].filter(p => p.ver !== p.flushed);
       if (!dirty.length) return;
-      const list = dirty.map(p => ['UPDATE players SET state=?, name=?, username=?, banned=?, updated=?, last_seen=?, saves=saves+?, arev=? WHERE id=?', [p.state ? JSON.stringify(p.state) : null, p.name, p.username, p.banned ? 1 : 0, p.updated, p.last_seen, p.pend, p.arev, p.id]]);
+      const list = dirty.map(p => ['UPDATE players SET state=?, name=?, username=?, banned=?, updated=?, last_seen=?, saves=saves+?, arev=?, photo=? WHERE id=?', [p.state ? JSON.stringify(p.state) : null, p.name, p.username, p.banned ? 1 : 0, p.updated, p.last_seen, p.pend, p.arev, p.photo || '', p.id]]);
       const snap = dirty.map(p => [p.ver, p.pend]);
       await B.batch(list);
       dirty.forEach((p, i) => { p.flushed = snap[i][0]; p.pend -= snap[i][1]; p.seenSaved = p.last_seen; });
@@ -77,6 +78,8 @@ async function flush() {
 const audit = (admin, action, target, details) => B.batch([['INSERT INTO audit(ts,admin,action,target,details) VALUES(?,?,?,?,?)', [now(), String(admin), action, String(target || ''), details ? JSON.stringify(details).slice(0, 2000) : '']]]).catch(e => console.error('audit', e.message));
 
 /* ---------- проверка входа через Telegram ---------- */
+/* фото профиля: принимаем только адреса самого Telegram */
+const tgPhoto = v => /^https:\/\/([a-z0-9-]+\.)*(t\.me|telegram\.org|telesco\.pe|telegram-cdn\.org)\/[^\s"'<>\\]*$/i.test(String(v || '')) ? String(v) : '';
 function checkInitData(raw) {
   if (!BOT_TOKEN || !raw) return null;
   const p = new URLSearchParams(raw), hash = p.get('hash');
@@ -89,7 +92,7 @@ function checkInitData(raw) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   const ad = +p.get('auth_date');
   if (!ad || Date.now() / 1000 - ad > AUTH_MAX_AGE) return null;
-  try { const u = JSON.parse(p.get('user')); if (!u || !u.id) return null; return { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '' }; } catch (e) { return null; }
+  try { const u = JSON.parse(p.get('user')); if (!u || !u.id) return null; return { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '', photo: tgPhoto(u.photo_url) }; } catch (e) { return null; }
 }
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function authUser(req) {
@@ -273,16 +276,16 @@ const server = http.createServer(async (req, res) => {
       const me = await ensurePlayer(u); if (me.banned) return send(res, 403, { banned: true });
       await flush();
       const bal = "CAST(COALESCE(json_extract(state,'$.b'),0) AS REAL)";
-      const rows = (await B.batch([[`SELECT id,name,username,${bal} bal FROM players WHERE banned=0 AND ${bal}>0 ORDER BY bal DESC, created LIMIT 50`, []]]))[0].rows;
+      const rows = (await B.batch([[`SELECT id,name,username,photo,${bal} bal FROM players WHERE banned=0 AND ${bal}>0 ORDER BY bal DESC, created LIMIT 50`, []]]))[0].rows;
       /* имя из одних значков или редких символов телефон рисует квадратиком: берём @ник, а без него «Игрок» */
       const word = v => (String(v || '').normalize('NFKC').match(/(?:(?![\u115F\u1160\u3164\uFFA0])[\p{sc=Latin}\p{sc=Cyrillic}\p{sc=Greek}\p{sc=Armenian}\p{sc=Georgian}\p{sc=Hebrew}\p{sc=Arabic}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}0-9_])+/u) || [''])[0];
       const short = r => (word(r.name) || word(r.username) || 'Игрок').slice(0, 12);
-      const list = rows.map((r, i) => ({ n: short(r), b: Math.floor(r.bal), me: r.id === me.id, i }));
+      const list = rows.map((r, i) => ({ n: short(r), p: r.photo || '', b: Math.floor(r.bal), me: r.id === me.id, i }));
       let place = list.findIndex(x => x.me);
       if (place < 0) { /* меня нет в первой полусотне или на балансе пусто */
         const mine = Math.floor((me.state && +me.state.b) || 0);
         place = (await B.batch([[`SELECT COUNT(*) n FROM players WHERE banned=0 AND id<>? AND ${bal}>?`, [me.id, mine]]]))[0].rows[0].n;
-        list.push({ n: short(me), b: mine, me: true, i: place });
+        list.push({ n: short(me), p: me.photo || '', b: mine, me: true, i: place });
       }
       return send(res, 200, { list, me: place });
     }
@@ -291,7 +294,8 @@ const server = http.createServer(async (req, res) => {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
       const g = p.slice(10), t = Date.now(), n = ROOMS.rno(g, t);
       if (ROOMS.closedNow(g, n, t)) await settleRoom(g, n);
-      return send(res, 200, ROOMS.view(g, t, u.id));
+      await ensurePlayer(u);
+      return send(res, 200, ROOMS.view(g, t, u.id, id => (cache.get(id) || {}).photo || ''));
     }
     if (req.method === 'GET' && p === '/api/rocket') {
       if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
