@@ -50,13 +50,19 @@ module.exports = function makePay(ctx) {
   async function usdPerGram() {
     if (+E.GRAM_USD > 0) return +E.GRAM_USD;
     if (rate.v && now() - rate.t < 5 * 60e3) return rate.v;
+    const cbRate = async src => { const r = (await jfetch(CB_URL + '/api/getExchangeRates', { headers: { 'Crypto-Pay-API-Token': CB_TOKEN } })).json.result.filter(x => src.includes(x.source) && (x.target === 'USD' || x.target === 'USDT') && x.is_valid).map(x => +x.rate).filter(v => v > 0); return cbRate.pick(r); };
+    cbRate.pick = r => { if (!r.length) throw new Error('нет курса'); return r[0]; };
+    const cg = async id => +(await jfetch('https://api.coingecko.com/api/v3/simple/price?ids=' + id + '&vs_currencies=usd')).json[id].usd;
     const tries = [
-      async () => +(await jfetch('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd')).json['the-open-network'].usd,
-      async () => +(await jfetch('https://www.okx.com/api/v5/market/ticker?instId=TON-USDT')).json.data[0].last,
-      async () => +(await jfetch('https://api.binance.com/api/v3/ticker/price?symbol=TONUSDT')).json.price,
-      async () => { const r = (await jfetch(CB_URL + '/api/getExchangeRates', { headers: { 'Crypto-Pay-API-Token': CB_TOKEN } })).json.result.find(x => x.source === 'TON' && x.target === 'USD' && x.is_valid); return +r.rate; },
+      ['cryptobot', () => cbRate(['TON', 'GRAM'])],
+      ['coingecko', () => cg('the-open-network')],
+      ['coingecko2', () => cg('toncoin')],
+      ['okx', async () => { for (const s of ['TON', 'GRAM']) { try { const v = +(await jfetch('https://www.okx.com/api/v5/market/ticker?instId=' + s + '-USDT')).json.data[0].last; if (v > 0) return v; } catch (e) { /* другой тикер */ } } throw new Error('нет'); }],
+      ['binance', async () => { for (const s of ['TON', 'GRAM']) { try { const v = +(await jfetch('https://api.binance.com/api/v3/ticker/price?symbol=' + s + 'USDT')).json.price; if (v > 0) return v; } catch (e) { /* другой тикер */ } } throw new Error('нет'); }],
     ];
-    for (const f of tries) { try { const v = await f(); if (v > 0.05 && v < 1000) { rate = { v: v / GRAM_PER_TON, t: now() }; return rate.v; } } catch (e) { /* пробуем следующий источник */ } }
+    const errs = [];
+    for (const [nm, f] of tries) { try { const v = await f(); if (v > 0.05 && v < 1000) { rate = { v: v / GRAM_PER_TON, t: now() }; return rate.v; } errs.push(nm + ':' + v); } catch (e) { errs.push(nm + ':' + e.message); } }
+    console.error('Курс Gram не получен — ' + errs.join(' | '));
     return rate.v && now() - rate.t < 60 * 60e3 ? rate.v : 0; /* старый курс живёт час, дальше — отказ */
   }
 
