@@ -262,5 +262,5 @@ module.exports = function makePay(ctx) {
     };
   }
 
-  return { handle, start, adminInfo, settle, enabled };
+  return { handle, start, adminInfo, settle, enabled, usdPerGram, STARS_USD };
 };

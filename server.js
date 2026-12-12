@@ -193,6 +193,17 @@ async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r 
 const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify });
 const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
 const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
+/* курсы для показа баланса в другой валюте (только отображение, на ставки не влияет) */
+let fx = { rub: 0, t: 0 };
+async function rubPerUsd() {
+  if (+process.env.USD_RUB > 0) return +process.env.USD_RUB;
+  if (fx.rub && now() - fx.t < 3600e3) return fx.rub;
+  try {
+    const j = await (await fetch('https://www.cbr-xml-daily.ru/daily_json.js', { signal: AbortSignal.timeout(6000) })).json();
+    if (j.Valute.USD.Value > 0) fx = { rub: j.Valute.USD.Value, t: now() };
+  } catch (e) { console.error('курс рубля:', e.message); }
+  return fx.rub || 82.79; /* запасной курс ЦБ на 12.12.2026 */
+}
 let BC = null; /* рассылка: идёт в фоне */
 async function runBroadcast(text, admin) {
   const ids = (await B.batch([['SELECT id FROM players WHERE banned=0', []]]))[0].rows.map(r => r.id);
@@ -239,6 +250,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, dev: DEV, db: B.name });
 
     if (req.method === 'GET' && p.startsWith('/ava/')) { if (limited(ip, 900)) return send(res, 429, { error: 'rate' }); return await AVA.handle(res, p.slice(5)); }
+
+    if (req.method === 'GET' && p === '/api/rates') {
+      if (limited(ip, 120)) return send(res, 429, { error: 'rate' });
+      const [gram, rub] = await Promise.all([PAY.usdPerGram(), rubPerUsd()]);
+      return send(res, 200, { gramUsd: gram, usdRub: rub, starUsd: PAY.STARS_USD });
+    }
 
     /* ----- игрок ----- */
     if (p === '/api/state' || p === '/api/rev') {
