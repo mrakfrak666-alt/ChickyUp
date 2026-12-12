@@ -14,6 +14,7 @@ module.exports = function makePay(ctx) {
   const STARS_ON = E.PAY_STARS === '1' && !!BOT_TOKEN && !!PUBLIC_URL;
   const GRAM_PER_TON = ctx.GRAM_PER_TON || 1;
   const MIN_C = Math.round((+E.PAY_MIN_GRAM || 1) * 100), MAX_C = Math.round((+E.PAY_MAX_GRAM || 100000) * 100);
+  const TTL = Math.max(1, +E.PAY_TTL_MIN || 5) * 60; /* сколько секунд живёт неоплаченный счёт */
   const MARKUP = E.PAY_MARKUP !== undefined && E.PAY_MARKUP !== '' ? (+E.PAY_MARKUP || 0) : 0.05; /* наценка в долях: 0.05 = +5% (по умолчанию); PAY_MARKUP=0 отключает */
   const STARS_USD = +E.STARS_USD || 0.013; /* сколько долларов получает разработчик за 1 звезду */
   const SECRET = E.PAY_PATH_SECRET || crypto.createHash('sha256').update('pay|' + BOT_TOKEN + '|' + CB_TOKEN + '|' + XR_TOKEN + '|' + WP_KEY).digest('hex').slice(0, 24);
@@ -87,8 +88,8 @@ module.exports = function makePay(ctx) {
     if (!Number.isInteger(coins) || coins < MIN_C) return { error: 'Минимум — ' + ctx.fmtG(MIN_C) + ' Gram' };
     if (coins > MAX_C) return { error: 'Максимум за раз — ' + ctx.fmtG(MAX_C) + ' Gram' };
     const pl = await ctx.ensurePlayer(u); if (pl.banned) return { banned: true };
-    const cnt = (await B.batch([["SELECT COUNT(*) c FROM pay_invoices WHERE player=? AND status='pending' AND created>?", [pl.id, now() - 3600e3]]]))[0].rows[0].c;
-    if (cnt >= 5) return { error: 'Слишком много неоплаченных счетов, оплати или подожди час' };
+    const cnt = (await B.batch([["SELECT COUNT(*) c FROM pay_invoices WHERE player=? AND status='pending' AND created>?", [pl.id, now() - TTL * 1000]]]))[0].rows[0].c;
+    if (cnt >= 5) return { error: 'Слишком много неоплаченных счетов, оплати или подожди ' + Math.ceil(TTL / 60) + ' мин.' };
     const r = await usdPerGram(); if (!(r > 0)) return { error: 'Курс временно недоступен, попробуй позже' };
     const usd = Math.max(0.01, Math.ceil(coins / 100 * r * (1 + MARKUP) * 100 - 1e-9) / 100);
     const amt = provider === 'stars' ? Math.max(1, Math.ceil(usd / STARS_USD)) : usd;
@@ -98,7 +99,7 @@ module.exports = function makePay(ctx) {
       const desc = 'Пополнение ' + ctx.fmtG(coins) + ' Gram';
       let url = null, ext = null;
       if (provider === 'cryptobot') {
-        const j = (await jpost(CB_URL + '/api/createInvoice', { 'Crypto-Pay-API-Token': CB_TOKEN }, { currency_type: 'fiat', fiat: 'USD', amount: money(usd), accepted_assets: 'USDT,TON,BTC,ETH,LTC,USDC,TRX,BNB', description: desc, payload: id, expires_in: 3600 })).json;
+        const j = (await jpost(CB_URL + '/api/createInvoice', { 'Crypto-Pay-API-Token': CB_TOKEN }, { currency_type: 'fiat', fiat: 'USD', amount: money(usd), accepted_assets: 'USDT,TON,BTC,ETH,LTC,USDC,TRX,BNB', description: desc, payload: id, expires_in: TTL })).json;
         if (!j || !j.ok) throw new Error('cryptobot: ' + JSON.stringify(j && j.error || j));
         url = j.result.bot_invoice_url || j.result.pay_url; ext = j.result.invoice_id;
       } else if (provider === 'xrocket') {
@@ -107,7 +108,7 @@ module.exports = function makePay(ctx) {
         if (!url) throw new Error('xrocket: ' + JSON.stringify(j));
       } else if (provider === 'wallet') {
         if (!/^\d{3,15}$/.test(String(pl.id))) throw new Error('wallet: нужен настоящий Telegram-пользователь');
-        const j = (await jpost(WP_URL + '/wpay/store-api/v1/order', { 'Wpay-Store-Api-Key': WP_KEY, Accept: 'application/json' }, { amount: { currencyCode: 'USD', amount: money(usd) }, description: desc, externalId: id, timeoutSeconds: 3600, customerTelegramUserId: Number(pl.id), returnUrl: PUBLIC_URL || 'https://t.me/wallet', failReturnUrl: PUBLIC_URL || 'https://t.me/wallet' })).json;
+        const j = (await jpost(WP_URL + '/wpay/store-api/v1/order', { 'Wpay-Store-Api-Key': WP_KEY, Accept: 'application/json' }, { amount: { currencyCode: 'USD', amount: money(usd) }, description: desc, externalId: id, timeoutSeconds: TTL, customerTelegramUserId: Number(pl.id), returnUrl: PUBLIC_URL || 'https://t.me/wallet', failReturnUrl: PUBLIC_URL || 'https://t.me/wallet' })).json;
         if (!j || !(j.status === 'SUCCESS' || j.status === 'ALREADY')) throw new Error('wallet: ' + JSON.stringify(j));
         url = (j.data && (j.data.payLink || j.data.directPayLink)) || deepUrl(j); ext = j.data && j.data.id != null ? j.data.id : null;
         if (!url) throw new Error('wallet: нет ссылки');
@@ -225,7 +226,7 @@ module.exports = function makePay(ctx) {
   async function poll() {
     if (polling) return; polling = true;
     try {
-      const B = getB(), rows = (await B.batch([["SELECT id,provider,ext_id,created FROM pay_invoices WHERE status='pending' AND provider IN ('cryptobot','xrocket') AND created>? ORDER BY created DESC LIMIT 50", [now() - 3 * 3600e3]]]))[0].rows;
+      const B = getB(), rows = (await B.batch([["SELECT id,provider,ext_id,created FROM pay_invoices WHERE status IN ('pending','expired') AND provider IN ('cryptobot','xrocket') AND created>? ORDER BY created DESC LIMIT 50", [now() - 3 * 3600e3]]]))[0].rows;
       const cb = rows.filter(r => r.provider === 'cryptobot' && r.ext_id);
       if (CB_TOKEN && cb.length) {
         const j = (await jfetch(CB_URL + '/api/getInvoices?invoice_ids=' + cb.map(r => r.ext_id).join(',') + '&status=paid', { headers: { 'Crypto-Pay-API-Token': CB_TOKEN } })).json;
@@ -237,7 +238,7 @@ module.exports = function makePay(ctx) {
         const d = j && (j.data || j.result || j.invoice || j);
         if (d && d.status === 'paid') await settle(r.id, {});
       }
-      await B.batch([["UPDATE pay_invoices SET status='expired' WHERE status='pending' AND created<?", [now() - 3 * 3600e3]]]);
+      await B.batch([["UPDATE pay_invoices SET status='expired' WHERE status='pending' AND created<?", [now() - TTL * 1000]], ["DELETE FROM pay_invoices WHERE status='expired' AND created<?", [now() - 24 * 3600e3]]]); /* неоплаченный счёт закрывается через TTL, а через сутки удаляется */
     } catch (e) { console.error('pay poll:', e.message); }
     polling = false;
   }

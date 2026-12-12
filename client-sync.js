@@ -149,14 +149,14 @@
     fetch('/api/pay/create',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({provider:p.id,coins:c})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){delete go.dataset.busy;pupd();
      if(x.s!==200||!x.j.url){st.style.color='#ff9d9d';st.textContent=(x.j&&x.j.error)||'Не удалось создать счёт';return}
      st.style.color='#9a9aa6';var tg=window.Telegram&&Telegram.WebApp;
-     if(p.id==='stars'&&tg&&tg.openInvoice){try{tg.openInvoice(x.j.url,function(s){if(s==='paid')wait();else{st.textContent=s==='cancelled'?'Оплата отменена':'Оплата не прошла'}});wait();return}catch(e){}}
-     link(x.j.url);wait()}).catch(function(){delete go.dataset.busy;pupd();st.style.color='#ff9d9d';st.textContent='Нет связи, попробуй ещё раз'})}
+     if(p.id==='stars'&&tg&&tg.openInvoice){try{tg.openInvoice(x.j.url,function(s){if(s==='paid')wait(1);else{st.textContent=s==='cancelled'?'Оплата отменена':'Оплата не прошла'}});wait(1);return}catch(e){}}
+     link(x.j.url);wait(1)}).catch(function(){delete go.dataset.busy;pupd();st.style.color='#ff9d9d';st.textContent='Нет связи, попробуй ещё раз'})}
   }
   if(cprov.length)buildPay(panes.crypto,cprov,false);
   if(sprov.length)buildPay(panes.stars,sprov,true);
   if(i.pay&&i.pay.err)st.textContent='Другие способы пока недоступны: '+i.pay.err;
-  function wait(){st.style.color='#9a9aa6';st.textContent='⏳ Ждём платёж…';clearInterval(poll);var t0=Date.now();
-   poll=setInterval(function(){if(Date.now()-t0>20*60e3){clearInterval(poll);st.textContent='Платёж пока не найден. Он зачислится сам, как только придёт.';return}
+  function wait(inv){st.style.color='#9a9aa6';st.textContent='⏳ Ждём платёж…';clearInterval(poll);var t0=Date.now();
+   poll=setInterval(function(){if(Date.now()-t0>(inv?6:20)*60e3){clearInterval(poll);st.textContent=inv?'Счёт закрыт: время на оплату вышло (5 минут). Создай новый.':'Платёж пока не найден. Он зачислится сам, как только придёт.';return}
     fetch('/api/rev',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(d){
      if(d&&d.arev>FANUP_SERVER.arev){clearInterval(poll);fetch('/api/state',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(s){if(s.state){try{sessionStorage.setItem('fanup_dep','1')}catch(e){}FANUP_SERVER.raw('playup',JSON.stringify(s.state));location.reload()}})}}).catch(function(){})},4000)}
   sel(window.__dpTab===2?'wd':'gram');window.__dpTab=1;
