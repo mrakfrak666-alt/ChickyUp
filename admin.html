@@ -26,6 +26,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;p
  <div class="tabs"><button data-t="pl" class="on">Игроки</button><button data-t="dep">Пополнения</button><button data-t="wd">Выводы</button><button data-t="cfg">Настройки</button><button data-t="log">Журнал</button><button class="s" onclick="logout()">Выйти</button></div>
  <div id="t-pl">
   <div id="stats" class="grid"></div>
+  <div class="card" style="margin-top:8px"><b>Тест-режим (только твой аккаунт)</b><div style="color:#9a9bd0;font-size:13px;margin:4px 0">Отдельный тестовый баланс 10 000 Gram и выигрыш почти всегда. Настоящий баланс не меняется, вывод и общие комнаты закрыты. Ракета — с обычными шансами.</div><button id="tm" onclick="toggleTm()">…</button></div>
   <h2>Игроки</h2>
   <div class="row"><input id="q" placeholder="Поиск: имя, @ник или ID"><select id="sort"><option value="seen">по активности</option><option value="balance">по балансу</option><option value="new">новые</option></select></div>
   <div id="list" class="card"></div>
@@ -53,11 +54,14 @@ function start(){
  if(init)H={'X-Init-Data':init};
  else if(sessionStorage.adminKey)H={'X-Admin-Key':sessionStorage.adminKey};
  else if(sessionStorage.devUser)H={'X-Dev-User':sessionStorage.devUser};
- api('stats').then(function(s){$('login').style.display='none';$('app').style.display='block';showStats(s);loadList()}).catch(function(){$('login').style.display='block';$('lmode').textContent=init?'Твой Telegram-аккаунт не в списке админов.':'Введи ключ админа.';fetch('/health').then(function(r){return r.json()}).then(function(h){if(h.dev)$('devrow').style.display='flex'})})}
+ api('stats').then(function(s){$('login').style.display='none';$('app').style.display='block';showStats(s);api('testmode').then(showTm);loadList()}).catch(function(){$('login').style.display='block';$('lmode').textContent=init?'Твой Telegram-аккаунт не в списке админов.':'Введи ключ админа.';fetch('/health').then(function(r){return r.json()}).then(function(h){if(h.dev)$('devrow').style.display='flex'})})}
 function doLogin(){sessionStorage.removeItem('devUser');sessionStorage.adminKey=$('key').value.trim();start()}
 function doDev(){sessionStorage.removeItem('adminKey');sessionStorage.devUser=$('devid').value.trim();start()}
 function logout(){sessionStorage.clear();location.reload()}
 function showStats(s){$('stats').innerHTML=[['Игроков',s.players],['Онлайн за 24 ч',s.active24h],['За 7 дней',s.active7d],['Новых за 24 ч',s.new24h],['Всего Gram у игроков',gram(s.totalBalance)],['Заблокировано',s.banned]].map(function(x){return '<div class="card st"><b>'+x[1]+'</b><span>'+x[0]+'</span></div>'}).join('')+(s.dev?'<div class="card bad" style="grid-column:1/-1">Тестовый режим: BOT_TOKEN не задан, вход не проверяется. На рабочем сервере обязательно задай BOT_TOKEN.</div>':'')}
+var tmOn=false;
+function showTm(r){tmOn=r.on;$('tm').disabled=!r.admins;$('tm').className=r.on?'b':'g';$('tm').textContent=!r.admins?'Сначала задай ADMIN_IDS':r.on?'Выключить тест-режим':'Включить тест-режим'}
+function toggleTm(){api('testmode','POST',{on:!tmOn}).then(function(r){showTm(r);say(r.on?'Тест-режим включён, перезайди в игру':'Тест-режим выключен, перезайди в игру')}).catch(function(e){say(e.message,1)})}
 function loadList(){api('players?q='+encodeURIComponent($('q').value)+'&sort='+$('sort').value).then(function(r){$('list').innerHTML=r.players.length?r.players.map(function(p){return '<div class="pl" onclick="openP(\''+p.id+'\')"><div><b>'+esc(p.name||p.id)+'</b> '+(p.banned?'<span class="bad">· бан</span>':'')+'<br><small>'+(p.username?'@'+esc(p.username)+' · ':'')+'ID '+p.id+' · '+ago(p.lastSeen)+'</small></div><div style="text-align:right"><b>'+gram(p.balance)+'</b><br><small>Gram</small></div></div>'}).join(''):'<div style="color:#9a9bd0">Пока нет игроков</div>'}).catch(function(e){say(e.message,1)})}
 function openP(id){api('player/'+id).then(function(p){cur=p;var o=$('one');o.style.display='block';
  o.innerHTML='<h2 style="margin-top:0">'+esc(p.name||p.id)+(p.banned?' <span class="bad">· заблокирован</span>':'')+'</h2><div style="color:#9a9bd0;font-size:13px">ID '+p.id+(p.username?' · @'+esc(p.username):'')+' · в игре с '+new Date(p.created).toLocaleDateString('ru-RU')+' · сохранений: '+p.saves+'</div>'+

@@ -8,6 +8,7 @@ const store = require('./store');
 const game = require('./game');
 const rocketLib = require('./rocket');
 const roomsLib = require('./rooms');
+const testmode = require('./testmode');
 let ROCKET = null, ROOMS = null;
 const settling = new Map();
 async function settleRoom(g, n) { /* выплаты раунда: сервер сам начисляет победителям сразу после закрытия ставок */
@@ -230,6 +231,8 @@ const server = http.createServer(async (req, res) => {
       if (pl.banned) return send(res, 403, { banned: true });
       if (p === '/api/rev') return send(res, 200, { arev: pl.arev });
       if (!pl.state || !pl.state.srv) { pl.state = game.normalize(pl.state); pl.ver++; } /* баланс и подарки хранит только сервер */
+      const test = ADMIN_IDS.includes(u.id) && testmode.get(u.id);
+      if (req.method === 'GET' && test) return send(res, 200, { state: game.pub(test), arev: pl.arev, config: cfgPublic() });
       if (req.method === 'GET') { if (game.reconcile(pl.state, { rooms: ROOMS, now: Date.now() })) pl.ver++; }
       if (req.method === 'GET') return send(res, 200, { state: game.pub(pl.state), arev: pl.arev, config: cfgPublic() });
       if (req.method === 'PUT') { /* из браузера баланс, подарки и результаты не принимаются вообще — это просто «я жив» */
@@ -243,6 +246,11 @@ const server = http.createServer(async (req, res) => {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
       const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
       const body = await readBody(req, 4096); /* сначала читаем запрос, дальше до записи результата нет пауз: два запроса не перемешаются */
+      if (ADMIN_IDS.includes(u.id) && testmode.get(u.id)) {
+        const t = testmode.act(u.id, body, { rocket: ROCKET, pid: pl.id, name: pl.name, now: Date.now() });
+        const st = game.pub(testmode.get(u.id));
+        return t.error ? send(res, 400, { error: t.error, state: st }) : send(res, 200, { state: st, res: t.res });
+      }
       if (!pl.state || !pl.state.srv) pl.state = game.normalize(pl.state);
       const r = game.act(pl.state, body, { rocket: ROCKET, rooms: ROOMS, pid: pl.id, name: pl.name, now: Date.now() });
       if (r.error) return send(res, 400, { error: r.error, state: game.pub(pl.state) });
@@ -266,6 +274,7 @@ const server = http.createServer(async (req, res) => {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
       const body = await readBody(req, 2048); /* сначала читаем запрос, дальше до списания нет пауз */
       const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
+      if (testmode.get(u.id)) return send(res, 400, { error: 'Выключи тест-режим, чтобы вывести' });
       const coins = body.coins, addr = String(body.addr || '').trim(), st = pl.state;
       if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
       if (!Number.isInteger(coins) || coins < WD_MIN) return send(res, 400, { error: 'Минимум для вывода — ' + fmtG(WD_MIN) + ' Gram' });
@@ -319,6 +328,18 @@ const server = http.createServer(async (req, res) => {
           .map(r => ({ id: r.id, name: r.name, username: r.username, banned: !!r.banned, created: r.created, lastSeen: r.last_seen, saves: r.saves, balance: r.bal, deposited: r.dep }));
         if (s) rows = rows.filter(r => (r.id + ' ' + (r.name || '') + ' ' + (r.username || '')).toLowerCase().includes(s));
         return send(res, 200, { total: rows.length, players: rows.slice(0, 200) });
+      }
+      if (route === 'testmode') { /* только для своих админских аккаунтов, выбрать другого игрока нельзя */
+        if (req.method === 'POST') {
+          const on = !!(await readBody(req, 1024)).on;
+          for (const id of ADMIN_IDS) {
+            const pl = await loadPlayer(id);
+            if (on) testmode.enable(id); else testmode.disable(id);
+            if (pl) { pl.arev++; pl.ver++; } /* игра сама перезагрузится */
+          }
+          await flush(); audit(a.id, 'testmode', 'admins', { on });
+        }
+        return send(res, 200, { on: ADMIN_IDS.some(id => testmode.get(id)), admins: ADMIN_IDS.length });
       }
       let m;
       if ((m = /^player\/([\w-]+)$/.exec(route))) {

@@ -42,6 +42,9 @@
    return x.j})};
   qq=qq.then(run,run);return qq};
 
+ /* метка тест-режима */
+ setInterval(function(){var on=!!(window.S&&S.test),d=document.getElementById('fanup-test');if(on&&!d){d=document.createElement('div');d.id='fanup-test';d.textContent='ТЕСТ · баланс не настоящий';d.style.cssText='position:fixed;left:50%;top:4px;transform:translateX(-50%);z-index:100001;background:#c24560;color:#fff;font:800 11px system-ui;padding:3px 10px;border-radius:9px;pointer-events:none;white-space:nowrap';document.body.appendChild(d)}else if(!on&&d)d.remove()},1000);
+
  /* бан */
  setInterval(function(){if(FANUP_SERVER.banned&&!document.getElementById('fanup-ban')){var d=document.createElement('div');d.id='fanup-ban';d.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b0b1f;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center;font:600 18px system-ui;padding:30px';d.textContent='Доступ к игре закрыт';document.body.appendChild(d)}},1000);
 })();
