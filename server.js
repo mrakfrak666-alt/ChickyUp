@@ -191,6 +191,8 @@ function validAddr(a) {
 async function tgNotify(text, html) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(html ? { chat_id: id, text, parse_mode: 'HTML', disable_web_page_preview: true } : { chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
 async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
 const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify });
+const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
+const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
 let BC = null; /* рассылка: идёт в фоне */
 async function runBroadcast(text, admin) {
   const ids = (await B.batch([['SELECT id FROM players WHERE banned=0', []]]))[0].rows.map(r => r.id);
@@ -236,6 +238,8 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/pay/') || p.startsWith('/api/pay/')) { if (await PAY.handle(req, res, p, ip, url)) return; }
     if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, dev: DEV, db: B.name });
 
+    if (req.method === 'GET' && p.startsWith('/ava/')) { if (limited(ip, 900)) return send(res, 429, { error: 'rate' }); return await AVA.handle(res, p.slice(5)); }
+
     /* ----- игрок ----- */
     if (p === '/api/state' || p === '/api/rev') {
       if (limited(ip, 240)) return send(res, 429, { error: 'rate' });
@@ -280,12 +284,12 @@ const server = http.createServer(async (req, res) => {
       /* имя из одних значков или редких символов телефон рисует квадратиком: берём @ник, а без него «Игрок» */
       const word = v => (String(v || '').normalize('NFKC').match(/(?:(?![\u115F\u1160\u3164\uFFA0])[\p{sc=Latin}\p{sc=Cyrillic}\p{sc=Greek}\p{sc=Armenian}\p{sc=Georgian}\p{sc=Hebrew}\p{sc=Arabic}\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}0-9_])+/u) || [''])[0];
       const short = r => (word(r.name) || word(r.username) || 'Игрок').slice(0, 12);
-      const list = rows.map((r, i) => ({ n: short(r), p: r.photo || '', b: Math.floor(r.bal), me: r.id === me.id, i }));
+      const list = rows.map((r, i) => ({ n: short(r), p: picOf(r.id, r.photo), b: Math.floor(r.bal), me: r.id === me.id, i }));
       let place = list.findIndex(x => x.me);
       if (place < 0) { /* меня нет в первой полусотне или на балансе пусто */
         const mine = Math.floor((me.state && +me.state.b) || 0);
         place = (await B.batch([[`SELECT COUNT(*) n FROM players WHERE banned=0 AND id<>? AND ${bal}>?`, [me.id, mine]]]))[0].rows[0].n;
-        list.push({ n: short(me), p: me.photo || '', b: mine, me: true, i: place });
+        list.push({ n: short(me), p: picOf(me.id, me.photo), b: mine, me: true, i: place });
       }
       return send(res, 200, { list, me: place });
     }
@@ -295,7 +299,7 @@ const server = http.createServer(async (req, res) => {
       const g = p.slice(10), t = Date.now(), n = ROOMS.rno(g, t);
       if (ROOMS.closedNow(g, n, t)) await settleRoom(g, n);
       await ensurePlayer(u);
-      return send(res, 200, ROOMS.view(g, t, u.id, id => (cache.get(id) || {}).photo || ''));
+      return send(res, 200, ROOMS.view(g, t, u.id, picOf));
     }
     if (req.method === 'GET' && p === '/api/rocket') {
       if (limited(ip, 900)) return send(res, 429, { error: 'rate' });

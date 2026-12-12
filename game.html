@@ -926,7 +926,7 @@ function pvSettle(){if(RM)return;var p=S.pend;if(!p)return;S.pend=null;var t=p.i
 var RM=!!(window.FANUP_SERVER&&FANUP_SERVER.ok&&FANUP_SERVER.act);var J=null,jPo=0,pvPo=0;
 function jPot(){return J.list.reduce(function(s,x){return s+x.amt},0)}
 /* фото из Telegram поверх кружка с буквой; не загрузилось — остаётся буква */
-function ava(n,p){var u=p||'';if(!u&&n==='Ты'){try{u=Telegram.WebApp.initDataUnsafe.user.photo_url||''}catch(e){}}return /^https:\/\/[^"'<>\s]+$/.test(u)?'<img class="avp" src="'+u+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':''}
+function ava(n,p){var u=p||'';if(!u&&n==='Ты'){try{u=Telegram.WebApp.initDataUnsafe.user.photo_url||''}catch(e){}}return /^(https:\/\/[^"'<>\s]+|\/ava\/[0-9a-f]+)$/.test(u)?'<img class="avp" src="'+u+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':''}
 function jAv(n,s,p){return '<i class="av" style="background:hsl('+(n.length*47%360)+',60%,45%);'+(s||'')+'">'+n[0]+ava(n,p)+'</i>'}
 function jNew(){J={list:[],t:15,ph:'b',spun:J&&J.spun,r:J&&J.r};if(RM){var s0=$('jst');s0.style.transition='none';s0.style.transform='translateX(0)';s0.innerHTML='';jDraw();return}BOTS.slice().sort(function(){return Math.random()-.5}).slice(0,4).forEach(function(n){J.list.push({n:n,amt:Math.round(1000+Math.random()*10000)})});var s=$('jst');s.style.transition='none';s.style.transform='translateX(0)';s.innerHTML='';jDraw()}
 function jDraw(){var p=jPot();$('jpot').textContent=fmt(p)+' Gram';$('jtm').textContent=J.ph=='b'?J.t:'🎰';$('jl').innerHTML=J.list.slice().sort(function(a,b){return b.amt-a.amt}).map(function(x){return '<div class="row'+(x.n=='Ты'?' me':'')+'"><span>'+jAv(x.n,'',x.p)+' '+x.n+'</span><b>'+fmt(x.amt)+' · '+(x.amt/p*100).toFixed(1)+'%</b></div>'}).join('')}
