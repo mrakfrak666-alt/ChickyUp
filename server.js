@@ -267,6 +267,23 @@ const server = http.createServer(async (req, res) => {
       pl.updated = now(); pl.pend++; pl.ver++;
       return send(res, 200, { state: game.pub(pl.state), res: r.res });
     }
+    if (req.method === 'GET' && p === '/api/top') { /* рейтинг: только настоящие игроки из базы, без заблокированных */
+      if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const me = await ensurePlayer(u); if (me.banned) return send(res, 403, { banned: true });
+      await flush();
+      const bal = "CAST(COALESCE(json_extract(state,'$.b'),0) AS REAL)";
+      const rows = (await B.batch([[`SELECT id,name,${bal} bal FROM players WHERE banned=0 AND ${bal}>0 ORDER BY bal DESC, created LIMIT 50`, []]]))[0].rows;
+      const short = n => (String(n || '').trim().split(/\s+/)[0] || 'Игрок').slice(0, 12);
+      const list = rows.map((r, i) => ({ n: short(r.name), b: Math.floor(r.bal), me: r.id === me.id, i }));
+      let place = list.findIndex(x => x.me);
+      if (place < 0) { /* меня нет в первой полусотне или на балансе пусто */
+        const mine = Math.floor((me.state && +me.state.b) || 0);
+        place = (await B.batch([[`SELECT COUNT(*) n FROM players WHERE banned=0 AND id<>? AND ${bal}>?`, [me.id, mine]]]))[0].rows[0].n;
+        list.push({ n: short(me.name), b: mine, me: true, i: place });
+      }
+      return send(res, 200, { list, me: place });
+    }
     if (req.method === 'GET' && (p === '/api/room/jp' || p === '/api/room/pv')) {
       if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
