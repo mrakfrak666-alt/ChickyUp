@@ -61,6 +61,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS deposits_player ON deposits(player)`,
   `CREATE TABLE IF NOT EXISTS withdrawals(id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, coins INTEGER NOT NULL, nano INTEGER NOT NULL, addr TEXT NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, done INTEGER, note TEXT)`,
   `CREATE INDEX IF NOT EXISTS withdrawals_player ON withdrawals(player)`,
+  `CREATE TABLE IF NOT EXISTS gift_withdrawals(id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, k INTEGER NOT NULL, name TEXT NOT NULL, coins INTEGER NOT NULL, status TEXT NOT NULL, created INTEGER NOT NULL, done INTEGER, note TEXT)`,
+  `CREATE INDEX IF NOT EXISTS gift_withdrawals_player ON gift_withdrawals(player)`,
   `CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, admin TEXT, action TEXT, target TEXT, details TEXT)`,
 ];
 

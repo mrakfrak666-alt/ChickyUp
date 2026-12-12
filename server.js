@@ -302,6 +302,36 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, state: game.pub(st) });
       } catch (e) { refund(); console.error('withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
     }
+    if (p === '/api/gift-withdraw' && req.method === 'POST') {
+      if (limited(ip, 20)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const body = await readBody(req, 1024);
+      const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
+      if (testmode.get(u.id)) return send(res, 400, { error: 'Выключи тест-режим, чтобы вывести' });
+      const st = pl.state, k = body.k;
+      if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
+      if (!Number.isInteger(k) || k < 0 || !game.NF[k]) return send(res, 400, { error: 'bad' });
+      if (!((st.g && st.g[k]) > 0)) return send(res, 400, { error: 'Такого подарка нет в инвентаре' });
+      if (!DEV && !u.username && !pl.username) return send(res, 400, { error: 'Нужен @username в Telegram, чтобы мы могли отправить подарок' });
+      st.g[k]--; if (!st.g[k]) delete st.g[k]; pl.ver++; pl.updated = now(); /* списали сразу */
+      const giveBack = () => { st.g[k] = (st.g[k] || 0) + 1; pl.ver++; };
+      try {
+        const cnt = (await B.batch([["SELECT COUNT(*) c FROM gift_withdrawals WHERE player=? AND status='pending'", [pl.id]]]))[0].rows[0].c;
+        if (cnt >= 10) { giveBack(); return send(res, 400, { error: 'Уже 10 необработанных заявок, дождись отправки' }); }
+        const name = game.NF[k][0], coins = game.cv(k);
+        await B.batch([["INSERT INTO gift_withdrawals(player,k,name,coins,status,created) VALUES(?,?,?,?,'pending',?)", [pl.id, k, name, coins, now()]]]);
+        const id = ((await B.batch([['SELECT MAX(id) id FROM gift_withdrawals WHERE player=?', [pl.id]]]))[0].rows[0] || {}).id || null;
+        st.h = [('🎁 Вывод подарка · ' + name + (id ? ' (заявка #' + id + ')' : ''))].concat(st.h || []).slice(0, 40); pl.ver++;
+        await flush(); audit('system', 'gift-withdraw-request', pl.id, { id, k, name });
+        tgNotify('🎁 Заявка на вывод подарка' + (id ? ' #' + id : '') + '\nИгрок: ' + (pl.name || '') + ' (' + pl.id + ')' + ((pl.username || u.username) ? ' @' + (pl.username || u.username) : '') + '\nПодарок: ' + name + ' ≈ ' + fmtG(coins) + ' Gram\nОтправь подарок игроку и отметь в админке → «Вывод»');
+        return send(res, 200, { ok: true, id, state: game.pub(st) });
+      } catch (e) { giveBack(); console.error('gift-withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
+    }
+    if (p === '/api/gift-withdrawals' && req.method === 'GET') {
+      if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      return send(res, 200, (await B.batch([['SELECT id,name,status,created FROM gift_withdrawals WHERE player=? ORDER BY id DESC LIMIT 10', [u.id]]]))[0].rows);
+    }
     if (p === '/api/wallet' && req.method === 'GET') {
       if (limited(ip, 60)) return send(res, 429, { error: 'rate' });
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
@@ -438,6 +468,18 @@ const server = http.createServer(async (req, res) => {
         if (up.changes !== 1) return send(res, 409, { error: 'занято' });
         await creditPlayer(pl, coins); await B.batch([["UPDATE deposits SET status='credited' WHERE hash=?", [d.hash]]]);
         audit(a.id, 'deposit-assign', pl.id, { hash: d.hash, coins }); return send(res, 200, { ok: true, coins });
+      }
+      if (req.method === 'GET' && route === 'gift-withdrawals') return send(res, 200, { list: (await B.batch([['SELECT w.id,w.player,w.k,w.name,w.coins,w.status,w.created,w.done,w.note,p.name pname,p.username FROM gift_withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
+      if (req.method === 'POST' && (m = /^gift-withdrawal\/(\d{1,12})\/(sent|reject)$/.exec(route))) {
+        const b = await readBody(req, 2048), id = +m[1], w = (await B.batch([['SELECT * FROM gift_withdrawals WHERE id=?', [id]]]))[0].rows[0]; if (!w) return send(res, 404, { error: 'нет заявки' });
+        const to = m[2] === 'sent' ? 'sent' : 'rejected', note = String(b.note || '').slice(0, 200);
+        const up = (await B.batch([["UPDATE gift_withdrawals SET status=?, done=?, note=? WHERE id=? AND status='pending'", [to, now(), note, id]]]))[0];
+        if (up.changes !== 1) return send(res, 409, { error: 'уже обработана' });
+        if (to === 'rejected') {
+          const pl = await loadPlayer(w.player);
+          if (pl) { const st = game.normalize(pl.state || game.defaultState()); st.g[w.k] = (st.g[w.k] || 0) + 1; st.h = [('↩️ Вывод подарка отклонён · ' + w.name)].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40); pl.state = st; pl.updated = now(); pl.arev++; pl.ver++; await flush(); }
+        }
+        audit(a.id, 'gift-withdraw-' + to, w.player, { id, name: w.name, note }); return send(res, 200, { ok: true });
       }
       if (req.method === 'GET' && route === 'withdrawals') return send(res, 200, { rate: GRAM_PER_TON, list: (await B.batch([['SELECT w.id,w.player,w.coins,w.nano,w.addr,w.status,w.created,w.done,w.note,p.name,p.username FROM withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
       if (req.method === 'POST' && (m = /^withdrawal\/(\d{1,12})\/(paid|reject)$/.exec(route))) {

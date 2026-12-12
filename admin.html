@@ -109,6 +109,9 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
    <div class="seg" id="wdseg"><button data-f="pending" class="on">Ждут выплаты</button><button data-f="paid">Выплачено</button><button data-f="rejected">Отклонено</button><button data-f="all">Все</button></div>
    <div id="wdsum" class="hint" style="margin:0 2px 6px"></div>
    <div id="wdlist"></div>
+   <h2 style="margin-top:18px">Вывод подарков</h2>
+   <div class="hint" style="margin:-2px 2px 8px">Отправь подарок игроку в Telegram сам, потом нажми «Отправлено». «Отклонить» вернёт подарок в инвентарь.</div>
+   <div id="gwlist"></div>
   </section>
   <section id="t-dep" style="display:none">
    <h2>Пополнения TON</h2>
@@ -170,7 +173,7 @@ function doLogin(){sessionStorage.removeItem('devUser');sessionStorage.adminKey=
 function doDev(){sessionStorage.removeItem('adminKey');sessionStorage.devUser=$('devid').value.trim();start()}
 function logout(){sessionStorage.clear();location.reload()}
 function go(t){var b=document.querySelector('.tabs [data-t="'+t+'"]');if(b)b.click()}
-var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd()},dep:function(){loadDep()},gm:function(){loadGm()},bc:function(){loadBc()},more:function(){loadCfg();loadLog()}};
+var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep()},gm:function(){loadGm()},bc:function(){loadBc()},more:function(){loadCfg();loadLog()}};
 function refresh(){LOAD[TAB]();badges();say('Обновлено')}
 function badges(){api('finance').then(function(f){var n=(f.wd.pending||{}).n||0;$('wdc').style.display=n?'inline':'none';$('wdc').textContent=n;$('depc').style.display=f.unmatched?'inline':'none';$('depc').textContent=f.unmatched}).catch(function(){})}
 
@@ -233,6 +236,12 @@ function saveJs(){var s;try{s=JSON.parse($('js').value)}catch(e){say('Ошибк
 
 /* выводы */
 var WST={pending:['⏳ ждёт','warn'],paid:['✅ выплачено','ok'],rejected:['↩️ отклонено','mut']};
+function loadGw(){api('gift-withdrawals').then(function(d){var L=d.list.filter(function(x){return F.wd==='all'||x.status===F.wd||(F.wd==='paid'&&x.status==='sent')});
+ $('gwlist').innerHTML=L.length?L.map(function(x){var s=x.status==='sent'?['✅ отправлено','ok']:x.status==='rejected'?['↩️ отклонено','mut']:['⏳ ждёт','warn'],un=x.username?' · @'+esc(x.username):'';
+  return '<div class="item"><div class="top"><div class="sum">'+esc(x.name)+' <span>≈ '+gram(x.coins)+' Gram</span></div><span class="tag '+s[1]+'">'+s[0]+'</span></div>'
+  +'<div class="meta">#'+x.id+' · '+dt(x.created)+' · '+plink(x.player,x.pname)+un+(x.done?' · обработана '+dt(x.done):'')+'</div>'+(x.note?'<div class="meta">Заметка: '+esc(x.note)+'</div>':'')
+  +(x.status==='pending'?'<div class="acts"><button class="btn g" onclick="gwDo('+x.id+',\'sent\')">Отправлено</button><button class="btn r" onclick="gwDo('+x.id+',\'reject\')">Отклонить</button></div>':'')+'</div>'}).join(''):'<div class="card empty">Заявок на подарки нет</div>'})}
+function gwDo(id,a){var note=prompt(a==='sent'?'Заметка (можно пусто):':'Причина (можно пусто):');if(note===null)return;if(a==='reject'&&!confirm('Вернуть подарок игроку?'))return;api('gift-withdrawal/'+id+'/'+a,'POST',{note:note}).then(function(){say('Готово');loadGw()}).catch(function(e){say(e.message,1)})}
 function loadWd(){api('withdrawals').then(function(d){RATE=d.rate||RATE;var L=d.list.filter(function(x){return F.wd==='all'||x.status===F.wd}),tot=L.reduce(function(a,x){return a+x.coins},0);
  $('wdsum').textContent=L.length?L.length+' шт. · '+gram(tot)+' Gram = '+ton(tot)+' TON':'';
  $('wdlist').innerHTML=L.length?L.map(function(x){var l='https://app.tonkeeper.com/transfer/'+encodeURIComponent(x.addr)+'?amount='+x.nano+'&text='+encodeURIComponent('ChickyUp #'+x.id),s=WST[x.status]||[x.status,'mut'];
@@ -275,7 +284,7 @@ var LGR={money:['balance','gift','deposit','deposit-assign','withdraw-request','
 function loadLog(){api('audit').then(function(l){l=l.filter(function(x){return !F.log||LGR[F.log].indexOf(x.action)>=0});$('loglist').innerHTML=l.length?l.map(function(x){return '<div class="log"><div class="ic">'+(LIC[x.action]||'•')+'</div><div style="flex:1;min-width:0"><b>'+esc(LNM[x.action]||x.action)+'</b> <span class="hint">'+esc(x.target)+' · '+dt(x.ts)+'</span>'+(x.details?'<div class="d">'+esc(x.details)+'</div>':'')+'</div></div>'}).join(''):'<div class="empty">Пусто</div>'})}
 
 document.querySelectorAll('.tabs [data-t]').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll('.tabs [data-t]').forEach(function(x){x.classList.toggle('on',x===b)});['ov','pl','wd','dep','gm','bc','more'].forEach(function(t){$('t-'+t).style.display=t===TAB?'block':'none'});window.scrollTo(0,0);LOAD[TAB]()}});
-seg('wdseg','wd',loadWd);seg('depseg','dep',loadDep);seg('plf','pl',drawList);seg('logseg','log',loadLog);
+seg('wdseg','wd',function(){loadWd();loadGw()});seg('depseg','dep',loadDep);seg('plf','pl',drawList);seg('logseg','log',loadLog);
 $('q').oninput=function(){clearTimeout(loadList.t);loadList.t=setTimeout(loadList,250)};$('sort').onchange=loadList;
 try{tg&&tg.ready&&tg.ready();tg&&tg.expand&&tg.expand()}catch(e){}start();
 </script></body></html>

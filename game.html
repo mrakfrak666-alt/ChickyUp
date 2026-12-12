@@ -441,7 +441,7 @@ nav button{font-size:11px;padding:8px 2px}nav button b{display:block;font-size:2
 .gvi{min-width:0}.gvi b{display:block;font-size:15px}.gvi small{color:var(--mut)}
 .gvt i{margin-left:auto;font-style:normal;font-weight:800;color:#ffd23d;font-size:16px}
 .gva{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-.gva button,.gvall{padding:10px 6px;font-size:14px}
+.gva button,.gvall{padding:10px 6px;font-size:14px}.gva .gwd{grid-column:1/-1;background:#2a2e57;border:1px solid #4a4f8a}
 .gvall{width:100%;margin-top:8px;background:#3a3e6e}
 .dact{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}
 .dact button{padding:14px 8px;font-size:15px}
@@ -1069,10 +1069,17 @@ var tab0=window.tab;window.tab=function(t){if(S.pd!=null&&!busy&&t!='case')keepP
 window.gSell=function(k,n){var g=G(),c=g[k]||0;n=Math.min(n,c);if(!(n>0))return;var v=cv(k)*n;g[k]=c-n;if(!g[k])delete g[k];S.b+=v;hist(nm(k)+' · продан'+(n>1?' ×'+n:'')+' +'+fmt(v)+' Gram');save();inv();SV({a:'gsell',k:+k,n:n})};
 window.gSellAll=function(){var b=$('sall');if(!b)return;if(!b.dataset.a){b.dataset.a=1;b.textContent='Точно? Нажми ещё раз';setTimeout(function(){if(b.parentNode){delete b.dataset.a;b.textContent=b.dataset.t}},3000);return}
  var g=G(),t=0,n=0;Object.keys(g).forEach(function(k){t+=cv(+k)*g[k];n+=g[k]});if(!n)return;S.g={};S.b+=t;hist('Продано всё: '+n+' шт · +'+fmt(t)+' Gram');save();inv();SV({a:'gsellall'})};
+window.gWd=function(k){var b=document.getElementById('gwd'+k);if(!b||b.disabled)return;
+ if(!b.dataset.a){b.dataset.a=1;b.textContent='Точно вывести?';setTimeout(function(){if(b.parentNode&&b.dataset.a){delete b.dataset.a;b.textContent='📤 Вывести'}},3000);return}
+ b.disabled=true;b.textContent='Отправляем…';
+ fetch('/api/gift-withdraw',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({k:k})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){
+  if(x.s!==200){b.disabled=false;delete b.dataset.a;b.textContent='📤 Вывести';try{toast('⚠️ '+(x.j.error||'Ошибка'))}catch(e){}return}
+  try{FANUP_SERVER.apply(x.j.state)}catch(e){}try{inv()}catch(e){}try{toast('✅ Заявка #'+x.j.id+' отправлена. Подарок придёт в Telegram после проверки')}catch(e){}
+ }).catch(function(){b.disabled=false;delete b.dataset.a;b.textContent='📤 Вывести';try{toast('⚠️ Нет связи, попробуй ещё раз')}catch(e){}})};
 window.gUp=function(k){US=k;go('up');setMode('gc')};
 window.inv=function(){var e=$('invl'),g=G(),sn=S.sn||{},own='',lock='',cnt=0,tot=0,seen=0,miss=0;
  Object.keys(g).map(Number).filter(function(k){return g[k]>0&&NF[k]}).sort(function(a,b){return NF[b][1]-NF[a][1]}).forEach(function(k){var c=g[k],v=cv(k);cnt+=c;tot+=v*c;
-  own+='<div class="gvc q'+rar(k)+'"><div class="gvt">'+im(k,52)+'<div class="gvi"><b>'+NF[k][0]+'</b><small>'+fmt(v)+' Gram</small></div>'+(c>1?'<i>×'+c+'</i>':'')+'</div><div class="gva"><button type="button" class="btn-ok" onclick="gSell('+k+',1)">Продать · '+fmt(v)+' Gram</button><button type="button" onclick="gUp('+k+')">⬆️ Улучшить</button></div>'+(c>1?'<button type="button" class="gvall" onclick="gSell('+k+','+c+')">Продать все ×'+c+' · '+fmt(v*c)+' Gram</button>':'')+'</div>'});
+  own+='<div class="gvc q'+rar(k)+'"><div class="gvt">'+im(k,52)+'<div class="gvi"><b>'+NF[k][0]+'</b><small>'+fmt(v)+' Gram</small></div>'+(c>1?'<i>×'+c+'</i>':'')+'</div><div class="gva"><button type="button" class="btn-ok" onclick="gSell('+k+',1)">Продать · '+fmt(v)+' Gram</button><button type="button" onclick="gUp('+k+')">⬆️ Улучшить</button><button type="button" class="gwd" id="gwd'+k+'" onclick="gWd('+k+')">📤 Вывести</button></div>'+(c>1?'<button type="button" class="gvall" onclick="gSell('+k+','+c+')">Продать все ×'+c+' · '+fmt(v*c)+' Gram</button>':'')+'</div>'});
  NF.forEach(function(x,k){if(sn[k])seen++;else{miss++;lock+='<div class="nfc no">'+im(k)+'<b>'+x[0]+'</b><small>'+x[1]+' Gram</small></div>'}});
  var H=(S.h&&S.h.length)?S.h.map(function(x){return '<div class="row">'+x.replace(/\[nft:(\d+)\]/,function(_,k){return im(+k,28)+' '})+'</div>'}).join(''):'<p class="tip">Пока пусто. Открой кейс!</p>';
  e.innerHTML='<h3 class="nfh">Мои подарки</h3>'+(cnt?'<div class="gvs"><span>'+cnt+' шт · на '+fmt(tot)+' Gram</span><button type="button" id="sall" data-t="Продать всё" onclick="gSellAll()">Продать всё</button></div>'+own:'<div class="inve"><div class="inveic"><svg viewBox="0 0 48 48"><path d="M8 18L16 8H32L40 18L24 40Z" fill="#3f7fc4"/><path d="M8 18H40L24 40Z" fill="#000" opacity=".12"/><path d="M24 14Q25 21 31 22Q25 23 24 30Q23 23 17 22Q23 21 24 14Z" fill="#b9c2d6"/></svg></div><h3>Рюкзак пуст</h3><p>Отправь подарки на <a href="https://t.me/thegift_relayer" target="_blank" rel="noopener" onclick="return invTg(event)">@thegift_relayer</a>, чтобы быстро продать их за баланс или использовать для апгрейдов, крафтов, PvP и Ракеты.</p><a class="inveb" href="https://t.me/thegift_relayer" target="_blank" rel="noopener" onclick="return invTg(event)">↗ Отправить подарок</a><small>Подарки, отправленные боту, появятся здесь автоматически.</small><div class="inveor"><span>ИЛИ</span></div><p>Открой кейсы, чтобы получить крутые подарки и быстро продать их за баланс или использовать для апгрейдов, крафтов, PvP и Ракеты.</p><button type="button" class="inveb" onclick="go(\'cases\')">Открыть кейсы</button></div>')
