@@ -203,7 +203,7 @@ module.exports = function makePay(ctx) {
       return true;
     }
     if (p === '/api/pay/info' && req.method === 'GET') {
-      if (ctx.limited(ip, 60)) { ctx.send(res, 429, { error: 'rate' }); return true; }
+      if (ctx.limited(ip, 900)) { ctx.send(res, 429, { error: 'rate' }); return true; }
       const u = ctx.authUser(req); if (!u) { ctx.send(res, 401, { error: 'auth' }); return true; }
       const on = enabled(), r = on.length ? await usdPerGram() : 0;
       ctx.send(res, 200, { providers: on.map(k => ({ id: k, name: PROV[k].name, icon: PROV[k].icon })), min: MIN_C, max: MAX_C, usd: r ? r * (1 + MARKUP) : 0, starsUsd: STARS_ON ? STARS_USD : 0 });

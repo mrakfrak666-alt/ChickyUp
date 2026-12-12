@@ -68,7 +68,7 @@
  function link(u){var tg=window.Telegram&&Telegram.WebApp;try{if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(u)){tg.openTelegramLink(u);return}}catch(e){}try{if(tg&&tg.openLink&&/^https/.test(u)){tg.openLink(u);return}}catch(e){}if(!window.open(u,'_blank'))location.href=u}
  var poll=null;
  function open(t){window.__dpTab=t||1;
-  Promise.all([fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}),fetch('/api/pay/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(a){var i=a[0];if(!i.address)throw 0;i.pay=a[1];draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
+  Promise.all([fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}),fetch('/api/pay/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.ok?r.json():{err:'ошибка '+r.status}}).catch(function(){return {err:'нет связи'}})]).then(function(a){var i=a[0];if(!i.address)throw 0;i.pay=a[1];draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
  }
  function draw(i){
   if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:linear-gradient(135deg,#ffd23d,#ff9d3d)!important;color:#1a1033!important;border-color:transparent!important}';document.head.appendChild(st0)}
@@ -108,6 +108,7 @@
   mb.appendChild(el('div','color:#ffb3b3;background:rgba(255,93,108,.1);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4','Комментарий обязателен: по нему мы понимаем, кому зачислить монеты. Без него платёж не засчитается автоматически.'));
   c.appendChild(man);
   /* другие способы: CryptoBot, xRocket, Wallet, Звёзды */
+  if(i.pay&&(i.pay.err||!(i.pay.providers&&i.pay.providers.length&&i.pay.usd>0)))c.appendChild(el('div','margin-top:10px;font-size:12px;color:#8b8fb0;text-align:center','Другие способы пока недоступны: '+(i.pay.err||(i.pay.providers&&i.pay.providers.length?'нет курса':'нет включённых'))));
   if(i.pay&&i.pay.providers&&i.pay.providers.length&&i.pay.usd>0){
    var PY=i.pay,pm=el('div','margin-top:10px');
    var ph=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.5);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
