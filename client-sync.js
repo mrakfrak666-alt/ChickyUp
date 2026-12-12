@@ -108,7 +108,7 @@
   mb.appendChild(el('div','color:#ffb3b3;background:rgba(255,93,108,.1);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4','Комментарий обязателен: по нему мы понимаем, кому зачислить монеты. Без него платёж не засчитается автоматически.'));
   c.appendChild(man);
   /* другие способы: CryptoBot, xRocket, Wallet, Звёзды */
-  if(i.pay&&(i.pay.err||!(i.pay.providers&&i.pay.providers.length&&i.pay.usd>0)))c.appendChild(el('div','margin-top:10px;font-size:12px;color:#8b8fb0;text-align:center','Другие способы пока недоступны: '+(i.pay.err||(i.pay.providers&&i.pay.providers.length?'нет курса':'нет включённых'))));
+  if(i.pay&&(i.pay.err||!(i.pay.providers&&i.pay.providers.length&&i.pay.usd>0)))c.appendChild(el('div','margin-top:10px;font-size:12px;color:#8b8fb0;text-align:center','Другие способы пока недоступны: '+(i.pay.err||(i.pay.providers&&i.pay.providers.length?'нет курса':'нет включённых'))+' · '+location.host));
   if(i.pay&&i.pay.providers&&i.pay.providers.length&&i.pay.usd>0){
    var PY=i.pay,pm=el('div','margin-top:10px');
    var ph=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.5);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
