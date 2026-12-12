@@ -185,7 +185,7 @@ function validAddr(a) {
   if (b[1] !== 0 && b[1] !== 0xff) return false;
   return crc16(b.subarray(0, 34)) === ((b[34] << 8) | b[35]);
 }
-async function tgNotify(text) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
+async function tgNotify(text, html) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(html ? { chat_id: id, text, parse_mode: 'HTML', disable_web_page_preview: true } : { chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
 async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
 let BC = null; /* рассылка: идёт в фоне */
 async function runBroadcast(text, admin) {
@@ -312,8 +312,7 @@ const server = http.createServer(async (req, res) => {
       if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
       if (!Number.isInteger(k) || k < 0 || !game.NF[k]) return send(res, 400, { error: 'bad' });
       if (!((st.g && st.g[k]) > 0)) return send(res, 400, { error: 'Такого подарка нет в инвентаре' });
-      if (!DEV && !u.username && !pl.username) return send(res, 400, { error: 'Нужен @username в Telegram, чтобы мы могли отправить подарок' });
-      st.g[k]--; if (!st.g[k]) delete st.g[k]; pl.ver++; pl.updated = now(); /* списали сразу */
+            st.g[k]--; if (!st.g[k]) delete st.g[k]; pl.ver++; pl.updated = now(); /* списали сразу */
       const giveBack = () => { st.g[k] = (st.g[k] || 0) + 1; pl.ver++; };
       try {
         const cnt = (await B.batch([["SELECT COUNT(*) c FROM gift_withdrawals WHERE player=? AND status='pending'", [pl.id]]]))[0].rows[0].c;
@@ -323,7 +322,7 @@ const server = http.createServer(async (req, res) => {
         const id = ((await B.batch([['SELECT MAX(id) id FROM gift_withdrawals WHERE player=?', [pl.id]]]))[0].rows[0] || {}).id || null;
         st.h = [('🎁 Вывод подарка · ' + name + (id ? ' (заявка #' + id + ')' : ''))].concat(st.h || []).slice(0, 40); pl.ver++;
         await flush(); audit('system', 'gift-withdraw-request', pl.id, { id, k, name });
-        tgNotify('🎁 Заявка на вывод подарка' + (id ? ' #' + id : '') + '\nИгрок: ' + (pl.name || '') + ' (' + pl.id + ')' + ((pl.username || u.username) ? ' @' + (pl.username || u.username) : '') + '\nПодарок: ' + name + ' ≈ ' + fmtG(coins) + ' Gram\nОтправь подарок игроку и отметь в админке → «Вывод»');
+        { const he = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), un = pl.username || u.username; tgNotify('🎁 Заявка на вывод подарка' + (id ? ' #' + id : '') + '\nИгрок: ' + he(pl.name || '') + ' (' + he(pl.id) + ')\n' + (un ? 'Профиль: <a href="https://t.me/' + he(un) + '">@' + he(un) + '</a>\n' : '') + 'Открыть по ID: <a href="tg://user?id=' + he(pl.id) + '">профиль игрока</a>\nПодарок: ' + he(name) + ' ≈ ' + fmtG(coins) + ' Gram\nОтправь подарок игроку и отметь в админке → «Вывод»', true); }
         return send(res, 200, { ok: true, id, state: game.pub(st) });
       } catch (e) { giveBack(); console.error('gift-withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
     }

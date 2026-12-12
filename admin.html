@@ -237,7 +237,7 @@ function saveJs(){var s;try{s=JSON.parse($('js').value)}catch(e){say('Ошибк
 /* выводы */
 var WST={pending:['⏳ ждёт','warn'],paid:['✅ выплачено','ok'],rejected:['↩️ отклонено','mut']};
 function loadGw(){api('gift-withdrawals').then(function(d){var L=d.list.filter(function(x){return F.wd==='all'||x.status===F.wd||(F.wd==='paid'&&x.status==='sent')});
- $('gwlist').innerHTML=L.length?L.map(function(x){var s=x.status==='sent'?['✅ отправлено','ok']:x.status==='rejected'?['↩️ отклонено','mut']:['⏳ ждёт','warn'],un=x.username?' · @'+esc(x.username):'';
+ $('gwlist').innerHTML=L.length?L.map(function(x){var s=x.status==='sent'?['✅ отправлено','ok']:x.status==='rejected'?['↩️ отклонено','mut']:['⏳ ждёт','warn'],un=' · <a style="color:var(--a2)" target="_blank" href="'+(x.username?'https://t.me/'+esc(x.username):'tg://user?id='+esc(x.player))+'">💬 '+(x.username?'@'+esc(x.username):'профиль')+'</a>';
   return '<div class="item"><div class="top"><div class="sum">'+esc(x.name)+' <span>≈ '+gram(x.coins)+' Gram</span></div><span class="tag '+s[1]+'">'+s[0]+'</span></div>'
   +'<div class="meta">#'+x.id+' · '+dt(x.created)+' · '+plink(x.player,x.pname)+un+(x.done?' · обработана '+dt(x.done):'')+'</div>'+(x.note?'<div class="meta">Заметка: '+esc(x.note)+'</div>':'')
   +(x.status==='pending'?'<div class="acts"><button class="btn g" onclick="gwDo('+x.id+',\'sent\')">Отправлено</button><button class="btn r" onclick="gwDo('+x.id+',\'reject\')">Отклонить</button></div>':'')+'</div>'}).join(''):'<div class="card empty">Заявок на подарки нет</div>'})}
