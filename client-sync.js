@@ -65,10 +65,10 @@
  function note(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:100000;background:#1fbf75;color:#fff;font:700 15px system-ui;padding:10px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)';document.body.appendChild(d);setTimeout(function(){d.remove()},4000)}
  function el(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e}
  function copy(txt,btn){var ok=function(){var o=btn.textContent;btn.textContent='Скопировано';setTimeout(function(){btn.textContent=o},1200)};try{navigator.clipboard.writeText(txt).then(ok,function(){fb()})}catch(e){fb()}function fb(){var t=el('textarea','position:fixed;opacity:0');t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){}t.remove()}}
- function link(u){var tg=window.Telegram&&Telegram.WebApp;try{if(tg&&tg.openLink&&/^https/.test(u)){tg.openLink(u);return}}catch(e){}if(!window.open(u,'_blank'))location.href=u}
+ function link(u){var tg=window.Telegram&&Telegram.WebApp;try{if(tg&&tg.openTelegramLink&&/^https:\/\/t\.me\//.test(u)){tg.openTelegramLink(u);return}}catch(e){}try{if(tg&&tg.openLink&&/^https/.test(u)){tg.openLink(u);return}}catch(e){}if(!window.open(u,'_blank'))location.href=u}
  var poll=null;
  function open(t){window.__dpTab=t||1;
-  fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(i){if(!i.address)throw 0;draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
+  Promise.all([fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}),fetch('/api/pay/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.ok?r.json():null}).catch(function(){return null})]).then(function(a){var i=a[0];if(!i.address)throw 0;i.pay=a[1];draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
  }
  function draw(i){
   if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:linear-gradient(135deg,#ffd23d,#ff9d3d)!important;color:#1a1033!important;border-color:transparent!important}';document.head.appendChild(st0)}
@@ -107,6 +107,34 @@
   field('Адрес',i.address);field('Комментарий',i.comment);
   mb.appendChild(el('div','color:#ffb3b3;background:rgba(255,93,108,.1);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4','Комментарий обязателен: по нему мы понимаем, кому зачислить монеты. Без него платёж не засчитается автоматически.'));
   c.appendChild(man);
+  /* другие способы: CryptoBot, xRocket, Wallet, Звёзды */
+  if(i.pay&&i.pay.providers&&i.pay.providers.length&&i.pay.usd>0){
+   var PY=i.pay,pm=el('div','margin-top:10px');
+   var ph=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.5);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
+   var pl2=el('span','display:flex;align-items:center;gap:10px');pl2.appendChild(el('span','font-size:20px','💳'));pl2.appendChild(el('span','','Другие способы оплаты'));ph.appendChild(pl2);var par=el('span','transition:transform .2s;color:#8ff0b8;font-size:16px','▾');ph.appendChild(par);pm.appendChild(ph);
+   var pbx=el('div','display:none;padding-top:10px');pm.appendChild(pbx);
+   ph.onclick=function(){var o=pbx.style.display!=='none';pbx.style.display=o?'none':'block';par.style.transform=o?'':'rotate(180deg)'};
+   var pc=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 14px;margin-bottom:8px');
+   pc.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px','Сумма в Gram'));
+   var pr=el('div','display:flex;align-items:baseline;gap:8px'),pin=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:800 28px system-ui;padding:0');pin.type='number';pin.inputMode='decimal';pin.step='any';pin.value=String(Math.max(5,Math.ceil(PY.min/100)));pr.appendChild(pin);pr.appendChild(el('div','font:800 16px system-ui;color:#ffd23d','Gram'));pc.appendChild(pr);
+   var pq=el('div','margin-top:6px;font-weight:700;font-size:14px;color:#6fb1fc');pc.appendChild(pq);pbx.appendChild(pc);
+   var pch=el('div','display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px');
+   [1,5,10,50].forEach(function(v){var q=el('button','padding:10px 0;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#fff;font:700 14px system-ui;cursor:pointer',String(v));q.onclick=function(){pin.value=v;pupd()};pch.appendChild(q)});pbx.appendChild(pch);
+   var pbs=[];
+   function pcoins(){var v=parseFloat(String(pin.value).replace(',','.'));return isFinite(v)?Math.round(v*100):0}
+   function pusd(c){return Math.max(0.01,Math.ceil(c/100*PY.usd*100-1e-9)/100)}
+   function pupd(){var c=pcoins(),good=c>=PY.min&&c<=PY.max,u=pusd(c);pq.textContent=good?('К оплате ≈ $'+u.toFixed(2)):(c<PY.min?'Минимум — '+(PY.min/100)+' Gram':'Максимум — '+(PY.max/100)+' Gram');pq.style.color=good?'#6fb1fc':'#ff9d9d';
+    pbs.forEach(function(b){var p=b.p;b.b.style.opacity=good?1:.45;b.s.textContent=p.id==='stars'&&PY.starsUsd&&good?'≈ '+Math.ceil(u/PY.starsUsd)+' ⭐':good?'≈ $'+u.toFixed(2):''})}
+   PY.providers.forEach(function(p){var b=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;font:700 15px system-ui;cursor:pointer','');
+    var l=el('span','display:flex;align-items:center;gap:10px');l.appendChild(el('span','font-size:20px',p.icon));l.appendChild(el('span','',p.name));b.appendChild(l);var sp=el('span','color:#9a9bd0;font-size:13px','');b.appendChild(sp);pbs.push({p:p,b:b,s:sp});pbx.appendChild(b);
+    b.onclick=function(){var c=pcoins();if(c<PY.min||c>PY.max||b.dataset.busy)return;b.dataset.busy=1;b.style.opacity=.6;st.style.color='#9a9bd0';st.textContent='Создаём счёт…';
+     fetch('/api/pay/create',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({provider:p.id,coins:c})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){delete b.dataset.busy;pupd();
+      if(x.s!==200||!x.j.url){st.style.color='#ff9d9d';st.textContent=(x.j&&x.j.error)||'Не удалось создать счёт';return}
+      st.style.color='#9a9bd0';var tg=window.Telegram&&Telegram.WebApp;
+      if(p.id==='stars'&&tg&&tg.openInvoice){try{tg.openInvoice(x.j.url,function(s){if(s==='paid')wait();else{st.textContent=s==='cancelled'?'Оплата отменена':'Оплата не прошла'}});wait();return}catch(e){}}
+      link(x.j.url);wait()}).catch(function(){delete b.dataset.busy;pupd();st.style.color='#ff9d9d';st.textContent='Нет связи, попробуй ещё раз'})}});
+   pin.oninput=pupd;pupd();c.appendChild(pm);
+  }
   var st=el('div','margin-top:12px;color:#9a9bd0;text-align:center;font-size:14px;min-height:18px');c.appendChild(st);
   function wait(){st.textContent='⏳ Ждём платёж…';clearInterval(poll);var t0=Date.now();
    poll=setInterval(function(){if(Date.now()-t0>20*60e3){clearInterval(poll);st.textContent='Платёж пока не найден. Он зачислится сам, как только придёт.';return}

@@ -118,6 +118,10 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
    <div id="depinfo" class="card hint" style="margin-bottom:8px"></div>
    <div class="seg" id="depseg"><button data-f="all" class="on">Все</button><button data-f="credited">Зачислены</button><button data-f="bad">Требуют внимания</button></div>
    <div id="deplist"></div>
+   <h2 style="margin-top:18px">Другие способы пополнения</h2>
+   <div class="hint" style="margin:-2px 2px 8px">Адреса вебхуков вставь в настройках приложения у каждого сервиса. Ключи задаются переменными окружения на Render.</div>
+   <div id="payinfo"></div>
+   <div id="paylist"></div>
   </section>
   <section id="t-gm" style="display:none">
    <h2>Игры за всё время</h2>
@@ -173,7 +177,7 @@ function doLogin(){sessionStorage.removeItem('devUser');sessionStorage.adminKey=
 function doDev(){sessionStorage.removeItem('adminKey');sessionStorage.devUser=$('devid').value.trim();start()}
 function logout(){sessionStorage.clear();location.reload()}
 function go(t){var b=document.querySelector('.tabs [data-t="'+t+'"]');if(b)b.click()}
-var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep()},gm:function(){loadGm()},bc:function(){loadBc()},more:function(){loadCfg();loadLog()}};
+var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep();loadPay()},gm:function(){loadGm()},bc:function(){loadBc()},more:function(){loadCfg();loadLog()}};
 function refresh(){LOAD[TAB]();badges();say('Обновлено')}
 function badges(){api('finance').then(function(f){var n=(f.wd.pending||{}).n||0;$('wdc').style.display=n?'inline':'none';$('wdc').textContent=n;$('depc').style.display=f.unmatched?'inline':'none';$('depc').textContent=f.unmatched}).catch(function(){})}
 
@@ -253,6 +257,13 @@ function wdDo(id,a){var note=prompt(a==='paid'?'Хеш транзакции ил
 
 /* пополнения */
 var DST={credited:['зачислен','ok'],unmatched:['не распознан','bad'],small:['меньше минимума','warn'],pending:['проверить','warn']};
+var PST={pending:['⏳ ждёт','warn'],paid:['✅ оплачен','ok'],expired:['⌛ истёк','mut'],failed:['⚠️ ошибка','mut']};
+function loadPay(){api('pay').then(function(d){
+ $('payinfo').innerHTML=d.providers.map(function(p){return '<div class="item"><div class="top"><div class="sum">'+esc(p.name)+'</div><span class="tag '+(p.on?'ok':'mut')+'">'+(p.on?'✅ включён':'выключен')+'</span></div>'
+  +(p.hook?'<div class="mono" title="Скопировать" data-a="'+esc(p.hook)+'" onclick="copy(this.dataset.a)">'+esc(p.hook)+'</div>':'')+(p.note?'<div class="meta">'+esc(p.note)+'</div>':'')+'</div>'}).join('')
+  +(d.rate?'<div class="hint" style="margin:4px 2px">Курс: 1 Gram ≈ $'+d.rate.toFixed(3)+'</div>':'');
+ $('paylist').innerHTML=d.list.length?d.list.map(function(x){var s=PST[x.status]||[x.status,'mut'],cur=x.provider==='stars'?x.amt+' ⭐':'$'+x.amt.toFixed(2);
+  return '<div class="item"><div class="top"><div class="sum">'+gram(x.coins)+' Gram <span>· '+cur+' · '+esc(x.provider)+'</span></div><span class="tag '+s[1]+'">'+s[0]+'</span></div><div class="meta">'+dt(x.created)+' · '+plink(x.player,x.pname)+(x.paid_at?' · оплачен '+dt(x.paid_at):'')+'</div></div>'}).join(''):'<div class="card empty">Счетов пока нет</div>'}).catch(function(){})}
 function loadDep(){api('deposits').then(function(d){RATE=d.rate||RATE;$('depinfo').innerHTML='Кошелёк (нажми, чтобы скопировать): <div class="mono" data-a="'+esc(d.address)+'" onclick="copy(this.dataset.a)">'+esc(d.address)+'</div><div style="margin-top:6px">1 TON = '+esc(d.rate)+' Gram · минимум '+esc(d.min)+' TON. «Не распознан» — платёж без верного комментария, его можно зачислить вручную.</div>';
  var L=d.list.filter(function(x){return F.dep==='all'||(F.dep==='credited'?x.status==='credited':x.status!=='credited')});
  $('deplist').innerHTML=L.length?L.map(function(x){var s=DST[x.status]||[x.status,'mut'];return '<div class="item"><div class="top"><div class="sum">'+(x.nano/1e9)+' TON <span>→ '+gram(x.coins)+' Gram</span></div><span class="tag '+s[1]+'">'+esc(s[0])+'</span></div><div class="meta">'+dt(x.ts)+' · '+(x.player?plink(x.player,x.name):'игрок не найден')+(x.comment?' · «'+esc(x.comment)+'»':'')+'</div>'+((x.status==='unmatched'||x.status==='small')?'<div class="acts"><button class="btn s" data-h="'+esc(x.hash)+'" onclick="assignDep(this.dataset.h)">Зачислить игроку</button></div>':'')+'</div>'}).join(''):'<div class="card empty">Ничего нет</div>'})}

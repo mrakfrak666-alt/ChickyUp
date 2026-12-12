@@ -136,7 +136,7 @@ function gameHtml() {
   if (gameCache.m !== m + m2) {
     let h = fs.readFileSync(f, 'utf8'); const js = fs.readFileSync(c, 'utf8');
     const inj = '<script src="https://telegram.org/js/telegram-web-app.js"></script><script>' + js + '</script>';
-    h = h.includes('<head>') ? h.replace('<head>', '<head>' + inj) : inj + h;
+    h = h.includes('<head>') ? h.replace('<head>', () => '<head>' + inj) : inj + h;
     gameCache = { m: m + m2, html: h };
   }
   return gameCache.html;
@@ -187,6 +187,7 @@ function validAddr(a) {
 }
 async function tgNotify(text, html) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(html ? { chat_id: id, text, parse_mode: 'HTML', disable_web_page_preview: true } : { chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
 async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
+const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify });
 let BC = null; /* рассылка: идёт в фоне */
 async function runBroadcast(text, admin) {
   const ids = (await B.batch([['SELECT id FROM players WHERE banned=0', []]]))[0].rows.map(r => r.id);
@@ -229,6 +230,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, gameHtml(), 'text/html; charset=utf-8');
     if (req.method === 'GET' && p === '/admin') return send(res, 200, fs.readFileSync(path.join(__dirname, 'admin.html')), 'text/html; charset=utf-8');
+    if (p.startsWith('/pay/') || p.startsWith('/api/pay/')) { if (await PAY.handle(req, res, p, ip, url)) return; }
     if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, dev: DEV, db: B.name });
 
     /* ----- игрок ----- */
@@ -468,6 +470,7 @@ const server = http.createServer(async (req, res) => {
         await creditPlayer(pl, coins); await B.batch([["UPDATE deposits SET status='credited' WHERE hash=?", [d.hash]]]);
         audit(a.id, 'deposit-assign', pl.id, { hash: d.hash, coins }); return send(res, 200, { ok: true, coins });
       }
+      if (req.method === 'GET' && route === 'pay') return send(res, 200, await PAY.adminInfo());
       if (req.method === 'GET' && route === 'gift-withdrawals') return send(res, 200, { list: (await B.batch([['SELECT w.id,w.player,w.k,w.name,w.coins,w.status,w.created,w.done,w.note,p.name pname,p.username FROM gift_withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
       if (req.method === 'POST' && (m = /^gift-withdrawal\/(\d{1,12})\/(sent|reject)$/.exec(route))) {
         const b = await readBody(req, 2048), id = +m[1], w = (await B.batch([['SELECT * FROM gift_withdrawals WHERE id=?', [id]]]))[0].rows[0]; if (!w) return send(res, 404, { error: 'нет заявки' });
@@ -522,6 +525,7 @@ async function main() {
   setInterval(() => { const t = Date.now(); for (const g of ['jp', 'pv']) { const n = ROOMS.rno(g, t); if (ROOMS.closedNow(g, n, t)) settleRoom(g, n).catch(() => {}); if (n > 0) settleRoom(g, n - 1).catch(() => {}); } }, 1000).unref();
   setInterval(flush, FLUSH_MS).unref();
   setInterval(pollDeposits, +process.env.DEP_POLL_MS || 10000).unref();
+  PAY.start();
   setTimeout(pollDeposits, 3000).unref();
   server.listen(PORT, () => {
     console.log('fanUP server: http://localhost:' + PORT + ' · база: ' + B.name + (DEV ? '  [ТЕСТОВЫЙ РЕЖИМ: BOT_TOKEN не задан]' : ''));
