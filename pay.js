@@ -14,7 +14,7 @@ module.exports = function makePay(ctx) {
   const STARS_ON = E.PAY_STARS === '1' && !!BOT_TOKEN && !!PUBLIC_URL;
   const GRAM_PER_TON = ctx.GRAM_PER_TON || 1;
   const MIN_C = Math.round((+E.PAY_MIN_GRAM || 1) * 100), MAX_C = Math.round((+E.PAY_MAX_GRAM || 100000) * 100);
-  const MARKUP = +E.PAY_MARKUP || 0; /* наценка в долях, например 0.02 = +2% */
+  const MARKUP = E.PAY_MARKUP !== undefined && E.PAY_MARKUP !== '' ? (+E.PAY_MARKUP || 0) : 0.05; /* наценка в долях: 0.05 = +5% (по умолчанию); PAY_MARKUP=0 отключает */
   const STARS_USD = +E.STARS_USD || 0.013; /* сколько долларов получает разработчик за 1 звезду */
   const SECRET = E.PAY_PATH_SECRET || crypto.createHash('sha256').update('pay|' + BOT_TOKEN + '|' + CB_TOKEN + '|' + XR_TOKEN + '|' + WP_KEY).digest('hex').slice(0, 24);
   const TG_SECRET = crypto.createHash('sha256').update('tg|' + SECRET).digest('hex').slice(0, 32);

@@ -60,7 +60,7 @@
   var b=document.createElement('button');b.id='dpBtn';b.type='button';b.textContent='+';b.setAttribute('aria-label','Пополнить');
   b.style.cssText='width:38px;height:38px;flex:none;border-radius:50%;border:0;font:800 24px/1 system-ui;color:#1a1033;background:linear-gradient(135deg,#ffd23d,#ff9d3d);box-shadow:0 4px 14px rgba(255,157,61,.4);cursor:pointer;padding:0';
   w.appendChild(b);b.onclick=function(){open(1)};
-  try{if(sessionStorage.getItem('fanup_dep')){sessionStorage.removeItem('fanup_dep');note('💎 Пополнение получено')}}catch(e){}
+  try{if(sessionStorage.getItem('fanup_dep')){sessionStorage.removeItem('fanup_dep');note('Пополнение получено')}}catch(e){}
  }
  function note(t){var d=document.createElement('div');d.textContent=t;d.style.cssText='position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:100000;background:#1fbf75;color:#fff;font:700 15px system-ui;padding:10px 18px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4)';document.body.appendChild(d);setTimeout(function(){d.remove()},4000)}
  function el(t,css,txt){var e=document.createElement(t);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e}
@@ -71,100 +71,111 @@
   Promise.all([fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}),fetch('/api/pay/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.ok?r.json():{err:'ошибка '+r.status}}).catch(function(){return {err:'нет связи'}})]).then(function(a){var i=a[0];if(!i.address)throw 0;i.pay=a[1];draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
  }
  function draw(i){
-  if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:linear-gradient(135deg,#ffd23d,#ff9d3d)!important;color:#1a1033!important;border-color:transparent!important}';document.head.appendChild(st0)}
-  var ov=el('div','position:fixed;inset:0;z-index:99990;background:rgba(4,4,18,.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;animation:dpFade .2s');
-  var c=el('div','width:100%;max-width:460px;max-height:94vh;overflow:auto;background:linear-gradient(180deg,#1d1f4a,#12132f 60%);color:#fff;border-radius:26px 26px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom,0px));font:500 15px system-ui;box-sizing:border-box;box-shadow:0 -10px 40px rgba(0,0,0,.5);border-top:1px solid rgba(255,255,255,.1);animation:dpUp .28s cubic-bezier(.2,.8,.25,1)');c.id='dpSheet';
+  var AC='#8470de',BG2='#2a2a2f',BG3='#1f1f23';
+  var IC={
+   gram:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3d8bff"/><path d="M7 8.2h10L12 18z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2V18" stroke="#fff" stroke-width="1.6"/></svg>',
+   crypto:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#17b3e6"/><rect x="6.5" y="8" width="11" height="8.5" rx="2.4" fill="#fff"/><circle cx="9.8" cy="12" r="1.2" fill="#17b3e6"/><circle cx="14.2" cy="12" r="1.2" fill="#17b3e6"/><path d="M12 8V6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="5.6" r="1" fill="#fff"/></svg>',
+   rocket:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2f8cff"/><path d="M12 5c2.6 1.8 3.6 5 3 8.5l-1.3 1.3h-3.4L9 13.5C8.4 10 9.4 6.8 12 5z" fill="#fff"/><circle cx="12" cy="10.2" r="1.3" fill="#2f8cff"/><path d="M9.3 14l-2 2.3 2.4-.4M14.7 14l2 2.3-2.4-.4" fill="#fff"/></svg>',
+   wallet:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2b9af3"/><rect x="6" y="8" width="12" height="9" rx="2.2" fill="#fff"/><rect x="13.5" y="11" width="4.5" height="3" rx="1.2" fill="#2b9af3"/></svg>',
+   stars:'<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="#ffc933" stroke="#f0a500" stroke-width="1" stroke-linejoin="round"/></svg>',
+   wd:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#7b7b8a"/><path d="M8.5 15.5l7-7M9.5 8.5h6v6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+   pen:'<svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.5 0l1 1a1.8 1.8 0 010 2.5L8.5 19z" fill="#b9b3ff"/></svg>'};
+  function ico(k,n){var e=el('span','display:inline-flex;flex:none;width:'+n+'px;height:'+n+'px');e.innerHTML=IC[k]||IC.crypto;return e}
+  if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:'+AC+'!important;color:#fff!important}';document.head.appendChild(st0)}
+  var ov=el('div','position:fixed;inset:0;z-index:99990;background:#141416;animation:dpFade .2s;overflow:auto;-webkit-overflow-scrolling:touch');
+  var c=el('div','max-width:460px;margin:0 auto;min-height:100%;color:#fff;font:500 15px system-ui;box-sizing:border-box;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(24px + env(safe-area-inset-bottom,0px))');c.id='dpSheet';
   ov.appendChild(c);
   function close(){clearInterval(poll);ov.remove()}
-  ov.addEventListener('click',function(e){if(e.target===ov)close()});
-  c.appendChild(el('div','width:42px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:0 auto 14px'));
-  var h=el('div','display:flex;align-items:center;gap:12px;margin-bottom:16px');
-  h.appendChild(el('div','width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#2aa6e0,#6a5cff);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 6px 18px rgba(106,92,255,.45)','💎'));
-  var ht=el('div','flex:1;min-width:0');ht.appendChild(el('div','font-weight:800;font-size:20px;line-height:1.15','Пополнение'));ht.appendChild(el('div','color:#9a9bd0;font-size:13px;margin-top:2px','1 TON = '+i.rate+' Gram · от '+i.min+' TON'));h.appendChild(ht);
-  var x=el('button','width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:#cfd0f0;font-size:20px;line-height:1;cursor:pointer;padding:0','×');x.setAttribute('aria-label','Закрыть');x.onclick=close;h.appendChild(x);c.appendChild(h);
-  /* сумма */
-  var card=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 16px;margin-bottom:10px');
-  card.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Сумма'));
+  /* шапка */
+  var hd=el('div','display:flex;align-items:center;gap:10px;margin-bottom:12px');
+  var bk=el('button','display:flex;align-items:center;gap:6px;border:0;border-radius:20px;padding:9px 16px 9px 12px;background:'+BG2+';color:#fff;font:600 15px system-ui;cursor:pointer','‹ Назад');bk.onclick=close;hd.appendChild(bk);
+  hd.appendChild(el('div','flex:1;text-align:center;font-weight:800;font-size:18px;margin-right:78px','Пополнение'));c.appendChild(hd);
+  var bl=el('div','display:flex;align-items:center;justify-content:space-between;padding:6px 4px 14px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:14px');
+  var bi=el('div','');bi.appendChild(el('div','color:#9a9aa6;font-size:13px','Ваш баланс'));var bv=el('div','font:800 28px system-ui;margin-top:2px;display:flex;align-items:center;gap:8px');bv.appendChild(ico('gram',26));bv.appendChild(el('span','',(((window.S&&S.b)||0)/100).toFixed(2).replace('.',',')));bi.appendChild(bv);bl.appendChild(bi);c.appendChild(bl);
+  /* вкладки */
+  var PY=i.pay&&i.pay.providers&&i.pay.providers.length&&i.pay.usd>0?i.pay:null;
+  var cprov=PY?PY.providers.filter(function(p){return p.id!=='stars'}):[],sprov=PY?PY.providers.filter(function(p){return p.id==='stars'}):[];
+  var TABS=[['gram','gram','Gram']];if(cprov.length)TABS.push(['crypto','crypto','Крипто-боты']);if(sprov.length)TABS.push(['stars','stars','Звёзды']);TABS.push(['wd','wd','Вывод']);
+  var tabs=el('div','display:grid;grid-template-columns:repeat('+TABS.length+',1fr);gap:4px;background:'+BG3+';border-radius:22px;padding:6px;margin-bottom:14px'),tbs={},panes={};
+  TABS.forEach(function(t){var b=el('button','border:0;border-radius:18px;padding:11px 2px 9px;background:none;color:#b4b4c0;font:600 13px system-ui;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px');b.appendChild(ico(t[1],28));b.appendChild(el('span','',t[2]));b.onclick=function(){sel(t[0])};tabs.appendChild(b);tbs[t[0]]=b;panes[t[0]]=el('div',t[0]==='gram'?'':'display:none')});
+  c.appendChild(tabs);TABS.forEach(function(t){c.appendChild(panes[t[0]])});
+  var st=el('div','margin-top:12px;color:#9a9aa6;text-align:center;font-size:14px;min-height:18px');c.appendChild(st);
+  function sel(k){TABS.forEach(function(t){var a=t[0]===k;panes[t[0]].style.display=a?'block':'none';tbs[t[0]].style.background=a?AC:'none';tbs[t[0]].style.color=a?'#fff':'#b4b4c0'});if(k==='wd'&&!panes.wd.dataset.b){panes.wd.dataset.b=1;buildWd(panes.wd,i)}st.textContent=''}
+  function lbl(t){return el('div','color:#b4b4c0;font-size:14px;margin:4px 2px 8px',t)}
+  function primary(t){return el('button','width:100%;padding:16px;border-radius:16px;border:0;font:700 17px system-ui;color:#fff;background:'+AC+';cursor:pointer;margin:14px 0 10px',t)}
+  /* ---- Gram (TON) ---- */
+  var g=panes.gram;
+  var card=el('div','background:'+BG3+';border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:14px 16px;margin-bottom:10px');
+  card.appendChild(el('div','color:#9a9aa6;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Сумма'));
   var ir=el('div','display:flex;align-items:baseline;gap:8px'),inp=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:800 34px system-ui;padding:0');inp.type='number';inp.inputMode='decimal';inp.step='any';inp.min=i.min;inp.value='1';ir.appendChild(inp);ir.appendChild(el('div','font:800 18px system-ui;color:#6fb1fc','TON'));card.appendChild(ir);
-  var get=el('div','margin-top:6px;font-weight:700;font-size:15px;color:#ffd23d');card.appendChild(get);c.appendChild(card);
-  var chs=el('div','display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px'),chb=[];
-  [0.5,1,5,10].forEach(function(v){var q=el('button','padding:11px 0;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#fff;font:700 15px system-ui;cursor:pointer',String(v));q.className='dpch';q.onclick=function(){inp.value=v;upd()};chs.appendChild(q);chb.push([q,v])});c.appendChild(chs);
-  var pay=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#1a1033;background:linear-gradient(135deg,#ffd23d,#ff9d3d);box-shadow:0 8px 24px rgba(255,157,61,.35);cursor:pointer;margin-bottom:8px','Оплатить в Tonkeeper');
-  c.appendChild(pay);pay.style.marginBottom='12px';
+  var get=el('div','margin-top:6px;font-weight:700;font-size:15px;color:#ffd23d');card.appendChild(get);g.appendChild(card);
+  g.appendChild(el('div','color:#9a9aa6;font-size:13px;margin:0 2px 10px','1 TON = '+i.rate+' Gram · минимум '+i.min+' TON'));
+  var chs=el('div','display:grid;grid-template-columns:repeat(4,1fr);gap:8px'),chb=[];
+  [0.5,1,5,10].forEach(function(v){var q=el('button','padding:12px 0;border-radius:12px;border:0;background:'+BG2+';color:#fff;font:700 15px system-ui;cursor:pointer',String(v));q.className='dpch';q.onclick=function(){inp.value=v;upd()};chs.appendChild(q);chb.push([q,v])});g.appendChild(chs);
+  var pay=primary('Оплатить в Tonkeeper');g.appendChild(pay);
   function nano(){var v=parseFloat(String(inp.value).replace(',','.'));return isFinite(v)&&v>0?Math.round(v*1e9):0}
   function ok(){var n=nano();return n>=Math.round(i.min*1e9)}
   function upd(){var n=nano();get.textContent=ok()?('≈ '+(n/1e9*i.rate).toFixed(2).replace('.',',')+' Gram на баланс'):'Минимум — '+i.min+' TON';get.style.color=ok()?'#ffd23d':'#ff9d9d';pay.style.opacity=ok()?1:.45;chb.forEach(function(p){p[0].classList.toggle('on',parseFloat(String(inp.value).replace(',','.'))===p[1])})}
   inp.oninput=upd;upd();
   function url(s){return s+'transfer/'+i.address+'?amount='+nano()+'&text='+encodeURIComponent(i.comment)}
   pay.onclick=function(){if(!ok())return;link(url('https://app.tonkeeper.com/'));wait()};
-  /* вручную: свёрнуто */
   var man=el('div','');
-  var mh=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(106,92,255,.16);border:1px solid rgba(138,128,255,.55);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
-  var ml=el('span','display:flex;align-items:center;gap:10px');ml.appendChild(el('span','font-size:20px','✍️'));ml.appendChild(el('span','','Перевести вручную'));mh.appendChild(ml);var ar=el('span','transition:transform .2s;color:#b9b3ff;font-size:16px','▾');mh.appendChild(ar);man.appendChild(mh);
+  var mh=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:'+BG3+';border:1px solid rgba(132,112,222,.55);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
+  var ml=el('span','display:flex;align-items:center;gap:10px');ml.appendChild(ico('pen',22));ml.appendChild(el('span','','Перевести вручную'));mh.appendChild(ml);var ar=el('span','transition:transform .2s;color:#b9b3ff;font-size:16px','▾');mh.appendChild(ar);man.appendChild(mh);
   var mb=el('div','display:none;padding-top:10px');man.appendChild(mb);
   mh.onclick=function(){var o=mb.style.display!=='none';if(!o&&!poll)wait();mb.style.display=o?'none':'block';ar.style.transform=o?'':'rotate(180deg)'};
-  function field(lbl,val){var f=el('div','margin-bottom:8px;background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 12px');f.appendChild(el('div','color:#9a9bd0;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px',lbl));var r=el('div','display:flex;gap:10px;align-items:center');r.appendChild(el('div','flex:1;min-width:0;word-break:break-all;font:600 13px/1.35 ui-monospace,monospace',val));var k=el('button','border:0;border-radius:10px;padding:9px 12px;background:#34376a;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none','Копировать');k.onclick=function(){copy(val,k)};r.appendChild(k);f.appendChild(r);mb.appendChild(f)}
+  function field(l,val){var f=el('div','margin-bottom:8px;background:'+BG3+';border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px');f.appendChild(el('div','color:#9a9aa6;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px',l));var r=el('div','display:flex;gap:10px;align-items:center');r.appendChild(el('div','flex:1;min-width:0;word-break:break-all;font:600 13px/1.35 ui-monospace,monospace',val));var k=el('button','border:0;border-radius:10px;padding:9px 12px;background:#3b3b44;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none','Копировать');k.onclick=function(){copy(val,k)};r.appendChild(k);f.appendChild(r);mb.appendChild(f)}
   field('Адрес',i.address);field('Комментарий',i.comment);
   mb.appendChild(el('div','color:#ffb3b3;background:rgba(255,93,108,.1);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.4','Комментарий обязателен: по нему мы понимаем, кому зачислить монеты. Без него платёж не засчитается автоматически.'));
-  c.appendChild(man);
-  /* другие способы: CryptoBot, xRocket, Wallet, Звёзды */
-  if(i.pay&&(i.pay.err||!(i.pay.providers&&i.pay.providers.length&&i.pay.usd>0)))c.appendChild(el('div','margin-top:10px;font-size:12px;color:#8b8fb0;text-align:center','Другие способы пока недоступны: '+(i.pay.err||(i.pay.providers&&i.pay.providers.length?'нет курса':'нет включённых'))+' · '+location.host));
-  if(i.pay&&i.pay.providers&&i.pay.providers.length&&i.pay.usd>0){
-   var PY=i.pay,pm=el('div','margin-top:10px');
-   var ph=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(61,220,132,.12);border:1px solid rgba(61,220,132,.5);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
-   var pl2=el('span','display:flex;align-items:center;gap:10px');pl2.appendChild(el('span','font-size:20px','💳'));pl2.appendChild(el('span','','Другие способы оплаты'));ph.appendChild(pl2);var par=el('span','transition:transform .2s;color:#8ff0b8;font-size:16px','▾');ph.appendChild(par);pm.appendChild(ph);
-   var pbx=el('div','display:none;padding-top:10px');pm.appendChild(pbx);
-   ph.onclick=function(){var o=pbx.style.display!=='none';pbx.style.display=o?'none':'block';par.style.transform=o?'':'rotate(180deg)'};
-   var pc=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 14px;margin-bottom:8px');
-   pc.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px','Сумма в Gram'));
-   var pr=el('div','display:flex;align-items:baseline;gap:8px'),pin=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:800 28px system-ui;padding:0');pin.type='number';pin.inputMode='decimal';pin.step='any';pin.value=String(Math.max(5,Math.ceil(PY.min/100)));pr.appendChild(pin);pr.appendChild(el('div','font:800 16px system-ui;color:#ffd23d','Gram'));pc.appendChild(pr);
-   var pq=el('div','margin-top:6px;font-weight:700;font-size:14px;color:#6fb1fc');pc.appendChild(pq);pbx.appendChild(pc);
-   var pch=el('div','display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px');
-   [1,5,10,50].forEach(function(v){var q=el('button','padding:10px 0;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#fff;font:700 14px system-ui;cursor:pointer',String(v));q.onclick=function(){pin.value=v;pupd()};pch.appendChild(q)});pbx.appendChild(pch);
-   var pbs=[];
+  g.appendChild(man);
+  /* ---- оплата через сервисы (крипто-боты / звёзды) ---- */
+  function buildPay(pane,provs,stars){
+   var cur=provs[0];
+   if(!stars){pane.appendChild(lbl('Оплатить через'));var pr0=el('div','display:grid;grid-template-columns:repeat('+Math.min(provs.length,2)+',1fr);gap:8px;margin-bottom:10px'),pcs=[];
+    provs.forEach(function(p){var b=el('button','display:flex;align-items:center;gap:10px;padding:14px;border-radius:14px;border:1px solid transparent;background:'+BG2+';color:#fff;font:700 15px system-ui;cursor:pointer','');b.appendChild(ico(p.id==='cryptobot'?'crypto':p.id,26));b.appendChild(el('span','',p.name));b.onclick=function(){cur=p;pcs.forEach(function(q){q[0].style.borderColor=q[1]===cur?AC:'transparent';q[0].style.background=q[1]===cur?'#252238':BG2})};pcs.push([b,p]);pr0.appendChild(b)});
+    pcs[0][0].style.borderColor=AC;pcs[0][0].style.background='#252238';pane.appendChild(pr0)}
+   pane.appendChild(lbl('Сумма (минимум '+(PY.min/100)+' Gram)'));
+   var iw=el('div','display:flex;align-items:center;gap:8px;background:'+BG2+';border-radius:14px;padding:4px 16px;border:1px solid rgba(255,255,255,.06)'),pin=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:700 20px system-ui;padding:14px 0');pin.type='number';pin.inputMode='decimal';pin.step='any';pin.placeholder='Введите сумму…';iw.appendChild(pin);iw.appendChild(ico('gram',24));pane.appendChild(iw);
+   var pq=el('div','margin:8px 2px 0;font-weight:700;font-size:14px;color:#a79cf0;min-height:18px');pane.appendChild(pq);
+   var pch=el('div','display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px');
+   [1,10,100].forEach(function(v){var q=el('button','padding:13px 0;border-radius:12px;border:0;background:'+BG2+';color:#fff;font:700 14px system-ui;cursor:pointer','+'+v+' Gram');q.onclick=function(){var cur0=parseFloat(String(pin.value).replace(',','.'));pin.value=String(Math.round(((isFinite(cur0)?cur0:0)+v)*100)/100);pupd()};pch.appendChild(q)});pane.appendChild(pch);
+   var go=primary(stars?'Пополнить звёздами':'Пополнить');pane.appendChild(go);
    function pcoins(){var v=parseFloat(String(pin.value).replace(',','.'));return isFinite(v)?Math.round(v*100):0}
    function pusd(c){return Math.max(0.01,Math.ceil(c/100*PY.usd*100-1e-9)/100)}
-   function pupd(){var c=pcoins(),good=c>=PY.min&&c<=PY.max,u=pusd(c);pq.textContent=good?('К оплате ≈ $'+u.toFixed(2)):(c<PY.min?'Минимум — '+(PY.min/100)+' Gram':'Максимум — '+(PY.max/100)+' Gram');pq.style.color=good?'#6fb1fc':'#ff9d9d';
-    pbs.forEach(function(b){var p=b.p;b.b.style.opacity=good?1:.45;b.s.textContent=p.id==='stars'&&PY.starsUsd&&good?'≈ '+Math.ceil(u/PY.starsUsd)+' ⭐':good?'≈ $'+u.toFixed(2):''})}
-   PY.providers.forEach(function(p){var b=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.07);color:#fff;font:700 15px system-ui;cursor:pointer','');
-    var l=el('span','display:flex;align-items:center;gap:10px');l.appendChild(el('span','font-size:20px',p.icon));l.appendChild(el('span','',p.name));b.appendChild(l);var sp=el('span','color:#9a9bd0;font-size:13px','');b.appendChild(sp);pbs.push({p:p,b:b,s:sp});pbx.appendChild(b);
-    b.onclick=function(){var c=pcoins();if(c<PY.min||c>PY.max||b.dataset.busy)return;b.dataset.busy=1;b.style.opacity=.6;st.style.color='#9a9bd0';st.textContent='Создаём счёт…';
-     fetch('/api/pay/create',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({provider:p.id,coins:c})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){delete b.dataset.busy;pupd();
-      if(x.s!==200||!x.j.url){st.style.color='#ff9d9d';st.textContent=(x.j&&x.j.error)||'Не удалось создать счёт';return}
-      st.style.color='#9a9bd0';var tg=window.Telegram&&Telegram.WebApp;
-      if(p.id==='stars'&&tg&&tg.openInvoice){try{tg.openInvoice(x.j.url,function(s){if(s==='paid')wait();else{st.textContent=s==='cancelled'?'Оплата отменена':'Оплата не прошла'}});wait();return}catch(e){}}
-      link(x.j.url);wait()}).catch(function(){delete b.dataset.busy;pupd();st.style.color='#ff9d9d';st.textContent='Нет связи, попробуй ещё раз'})}});
-   pin.oninput=pupd;pupd();c.appendChild(pm);
+   function good(){var c=pcoins();return c>=PY.min&&c<=PY.max}
+   function pupd(){var c=pcoins(),u=pusd(c);if(!c)pq.textContent='';else if(good())pq.textContent=stars&&PY.starsUsd?'К оплате ≈ '+Math.ceil(u/PY.starsUsd)+' звёзд (≈ $'+u.toFixed(2)+')':'К оплате ≈ $'+u.toFixed(2);else pq.textContent=c<PY.min?'Минимум — '+(PY.min/100)+' Gram':'Максимум — '+(PY.max/100)+' Gram';pq.style.color=!c||good()?'#a79cf0':'#ff9d9d';go.style.opacity=good()?1:.45}
+   pin.oninput=pupd;pupd();
+   go.onclick=function(){var c=pcoins(),p=cur;if(!good()||go.dataset.busy)return;go.dataset.busy=1;go.style.opacity=.6;st.style.color='#9a9aa6';st.textContent='Создаём счёт…';
+    fetch('/api/pay/create',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({provider:p.id,coins:c})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){delete go.dataset.busy;pupd();
+     if(x.s!==200||!x.j.url){st.style.color='#ff9d9d';st.textContent=(x.j&&x.j.error)||'Не удалось создать счёт';return}
+     st.style.color='#9a9aa6';var tg=window.Telegram&&Telegram.WebApp;
+     if(p.id==='stars'&&tg&&tg.openInvoice){try{tg.openInvoice(x.j.url,function(s){if(s==='paid')wait();else{st.textContent=s==='cancelled'?'Оплата отменена':'Оплата не прошла'}});wait();return}catch(e){}}
+     link(x.j.url);wait()}).catch(function(){delete go.dataset.busy;pupd();st.style.color='#ff9d9d';st.textContent='Нет связи, попробуй ещё раз'})}
   }
-  var st=el('div','margin-top:12px;color:#9a9bd0;text-align:center;font-size:14px;min-height:18px');c.appendChild(st);
-  function wait(){st.textContent='⏳ Ждём платёж…';clearInterval(poll);var t0=Date.now();
+  if(cprov.length)buildPay(panes.crypto,cprov,false);
+  if(sprov.length)buildPay(panes.stars,sprov,true);
+  if(i.pay&&i.pay.err)st.textContent='Другие способы пока недоступны: '+i.pay.err;
+  function wait(){st.style.color='#9a9aa6';st.textContent='⏳ Ждём платёж…';clearInterval(poll);var t0=Date.now();
    poll=setInterval(function(){if(Date.now()-t0>20*60e3){clearInterval(poll);st.textContent='Платёж пока не найден. Он зачислится сам, как только придёт.';return}
     fetch('/api/rev',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(d){
      if(d&&d.arev>FANUP_SERVER.arev){clearInterval(poll);fetch('/api/state',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(s){if(s.state){try{sessionStorage.setItem('fanup_dep','1')}catch(e){}FANUP_SERVER.raw('playup',JSON.stringify(s.state));location.reload()}})}}).catch(function(){})},4000)}
-  /* вкладки «Пополнить / Вывести» */
-  var kids=[].slice.call(c.children).slice(2),dv=el('div',''),wv=el('div','display:none');kids.forEach(function(k){dv.appendChild(k)});
-  var tabs=el('div','display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0c0d26;border-radius:14px;padding:4px;margin-bottom:14px');
-  function tb(t){var q=el('button','border:0;border-radius:11px;padding:10px;font:700 14px system-ui;cursor:pointer;color:#cfd0f0;background:none',t);return q}
-  var t1=tb('Пополнить'),t2=tb('Вывести');tabs.appendChild(t1);tabs.appendChild(t2);
-  function sel(w){var a=w===1;dv.style.display=a?'block':'none';wv.style.display=a?'none':'block';[[t1,a],[t2,!a]].forEach(function(p){p[0].style.background=p[1]?'linear-gradient(135deg,#ffd23d,#ff9d3d)':'none';p[0].style.color=p[1]?'#1a1033':'#cfd0f0'});if(!a&&!wv.dataset.b){wv.dataset.b=1;buildWd(wv,i)}}
-  t1.onclick=function(){sel(1)};t2.onclick=function(){sel(2)};
-  c.appendChild(tabs);c.appendChild(dv);c.appendChild(wv);sel(window.__dpTab===2?2:1);window.__dpTab=1;
+  sel(window.__dpTab===2?'wd':'gram');window.__dpTab=1;
   document.body.appendChild(ov);
  }
  /* ===== вывод ===== */
  function buildWd(c,i){
   var bal=(window.S&&S.b)||0,rate=i.rate,minC=100;
-  var card=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 16px;margin-bottom:10px');
-  var top=el('div','display:flex;justify-content:space-between;align-items:center;margin-bottom:6px');top.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase','Сумма вывода'));
-  var all=el('button','border:0;border-radius:9px;padding:5px 10px;background:#34376a;color:#fff;font:700 12px system-ui;cursor:pointer','Всё');top.appendChild(all);card.appendChild(top);
+  var card=el('div','background:#1f1f23;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 16px;margin-bottom:10px');
+  var top=el('div','display:flex;justify-content:space-between;align-items:center;margin-bottom:6px');top.appendChild(el('div','color:#9a9aa6;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase','Сумма вывода'));
+  var all=el('button','border:0;border-radius:9px;padding:5px 10px;background:#3b3b44;color:#fff;font:700 12px system-ui;cursor:pointer','Всё');top.appendChild(all);card.appendChild(top);
   var ir=el('div','display:flex;align-items:baseline;gap:8px'),inp=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:800 34px system-ui;padding:0');inp.type='number';inp.inputMode='decimal';inp.step='any';inp.placeholder='0';ir.appendChild(inp);ir.appendChild(el('div','font:800 18px system-ui;color:#ffd23d','Gram'));card.appendChild(ir);
   var get=el('div','margin-top:6px;font-weight:700;font-size:14px;color:#6fb1fc');card.appendChild(get);
-  card.appendChild(el('div','margin-top:4px;font-size:12px;color:#9a9bd0','Доступно: '+(Math.floor(bal)/100).toFixed(2).replace('.',',')+' Gram · минимум 1 Gram'));c.appendChild(card);
-  var ac=el('div','background:#0c0d26;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px 16px;margin-bottom:12px');ac.appendChild(el('div','color:#9a9bd0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Адрес TON-кошелька'));
+  card.appendChild(el('div','margin-top:4px;font-size:12px;color:#9a9aa6','Доступно: '+(Math.floor(bal)/100).toFixed(2).replace('.',',')+' Gram · минимум 1 Gram'));c.appendChild(card);
+  var ac=el('div','background:#1f1f23;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px 16px;margin-bottom:12px');ac.appendChild(el('div','color:#9a9aa6;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Адрес TON-кошелька'));
   var ad=el('input','width:100%;box-sizing:border-box;background:none;border:0;outline:0;color:#fff;font:600 14px ui-monospace,monospace;padding:4px 0');ad.placeholder='UQ… или EQ…';ad.autocapitalize='off';ad.spellcheck=false;try{ad.value=localStorage.getItem('fanup_wa')||''}catch(e){}ac.appendChild(ad);c.appendChild(ac);
-  var go=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#1a1033;background:linear-gradient(135deg,#ffd23d,#ff9d3d);box-shadow:0 8px 24px rgba(255,157,61,.35);cursor:pointer;margin-bottom:8px','Вывести');c.appendChild(go);
-  var msg=el('div','text-align:center;font-size:14px;min-height:20px;margin-bottom:6px;color:#9a9bd0');c.appendChild(msg);
-  c.appendChild(el('div','color:#9a9bd0;font-size:12px;line-height:1.45;margin-bottom:12px','Заявки обрабатываются вручную, обычно в течение нескольких часов. Проверь адрес: перевод на неверный адрес вернуть нельзя. Комиссию сети оплачиваем мы.'));
+  var go=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#fff;background:#8470de;box-shadow:0 8px 24px rgba(255,157,61,.35);cursor:pointer;margin-bottom:8px','Вывести');c.appendChild(go);
+  var msg=el('div','text-align:center;font-size:14px;min-height:20px;margin-bottom:6px;color:#9a9aa6');c.appendChild(msg);
+  c.appendChild(el('div','color:#9a9aa6;font-size:12px;line-height:1.45;margin-bottom:12px','Заявки обрабатываются вручную, обычно в течение нескольких часов. Проверь адрес: перевод на неверный адрес вернуть нельзя. Комиссию сети оплачиваем мы.'));
   var hl=el('div','');c.appendChild(hl);
   function coins(){var v=parseFloat(String(inp.value).replace(',','.'));return isFinite(v)?Math.round(v*100):0}
   var okAd=function(a){return /^0:[0-9a-fA-F]{64}$/.test(a)||/^[A-Za-z0-9_-]{48}$/.test(a)};
@@ -174,13 +185,13 @@
   go.onclick=function(){var n=coins(),a=ad.value.trim();msg.style.color='#ff9d9d';
    if(n<minC){msg.textContent='Минимум для вывода — 1 Gram';return}if(n>((window.S&&S.b)||0)){msg.textContent='Не хватает Gram';return}if(!okAd(a)){msg.textContent='Проверь адрес кошелька';return}
    if(!pend){pend=1;msg.style.color='#ffd23d';msg.textContent='Проверь адрес ещё раз и нажми «Подтвердить»';go.textContent='Подтвердить: '+(n/100).toFixed(2).replace('.',',')+' Gram';return}
-   go.disabled=true;msg.style.color='#9a9bd0';msg.textContent='Отправляем заявку…';
+   go.disabled=true;msg.style.color='#9a9aa6';msg.textContent='Отправляем заявку…';
    fetch('/api/withdraw',{method:'POST',headers:FANUP_SERVER.hdr({'Content-Type':'application/json'}),body:JSON.stringify({coins:n,addr:a})}).then(function(r){return r.json().then(function(j){return{s:r.status,j:j}})}).then(function(x){go.disabled=false;pend=0;go.textContent='Вывести';
     if(x.s!==200){msg.style.color='#ff9d9d';msg.textContent=x.j.error||'Ошибка';return}
     try{localStorage.setItem('fanup_wa',a)}catch(e){}try{FANUP_SERVER.apply(x.j.state)}catch(e){}inp.value='';upd();msg.style.color='#3ddc84';msg.textContent='✅ Заявка отправлена. Монеты списаны, ждём выплату';hist()}).catch(function(){go.disabled=false;msg.style.color='#ff9d9d';msg.textContent='Нет связи, попробуй ещё раз'})};
   function hist(){fetch('/api/withdrawals',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(l){if(!l||!l.length){hl.innerHTML='';return}hl.innerHTML='';hl.appendChild(el('div','font-weight:700;margin-bottom:6px','Мои выводы'));
-    var S2={pending:['⏳ ждёт выплаты','#ffd23d'],paid:['✅ выплачено','#3ddc84'],rejected:['↩️ отклонён, монеты возвращены','#9a9bd0']};
-    l.forEach(function(x){var r=el('div','display:flex;justify-content:space-between;gap:8px;background:#0c0d26;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:13px');r.appendChild(el('span','','#'+x.id+' · '+(x.coins/100).toFixed(2).replace('.',',')+' Gram'));var s=S2[x.status]||[x.status,'#9a9bd0'];r.appendChild(el('span','color:'+s[1]+';text-align:right',s[0]));hl.appendChild(r)})}).catch(function(){})}
+    var S2={pending:['⏳ ждёт выплаты','#ffd23d'],paid:['✅ выплачено','#3ddc84'],rejected:['↩️ отклонён, монеты возвращены','#9a9aa6']};
+    l.forEach(function(x){var r=el('div','display:flex;justify-content:space-between;gap:8px;background:#1f1f23;border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:13px');r.appendChild(el('span','','#'+x.id+' · '+(x.coins/100).toFixed(2).replace('.',',')+' Gram'));var s=S2[x.status]||[x.status,'#9a9aa6'];r.appendChild(el('span','color:'+s[1]+';text-align:right',s[0]));hl.appendChild(r)})}).catch(function(){})}
   hist();upd();
  }
 
