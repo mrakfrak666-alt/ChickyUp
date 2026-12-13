@@ -96,7 +96,7 @@ module.exports = function makeRef(ctx) {
     return r;
   }
   const save = r => q('INSERT INTO nick_task(player,stage,since,passed,claims,total) VALUES(?,?,?,?,?,?) ON CONFLICT(player) DO UPDATE SET stage=excluded.stage, since=excluded.since, passed=excluded.passed, claims=excluded.claims, total=excluded.total', [r.player, r.stage, r.since, r.passed, r.claims, r.total]);
-  const nickOut = (r, premium) => ({ tag: tag(), bio: 'под защитой ' + tag(), stage: r.stage, since: r.since, readyAt: r.since ? r.since + HOLD : null, until: r.since ? r.since + HOLD + WINDOW : null, now: Date.now(),
+  const nickOut = (r, premium) => ({ tag: tag(), bio: 'вывел нфт в ' + tag(), stage: r.stage, since: r.since, readyAt: r.since ? r.since + HOLD : null, until: r.since ? r.since + HOLD + WINDOW : null, now: Date.now(),
     reward: premium ? NICK_COINS_PREMIUM : NICK_COINS, premium: !!premium, base: NICK_COINS, prem: NICK_COINS_PREMIUM, claims: r.claims, total: r.total, windowH: WINDOW / 3600e3 });
   async function nickInfo(u) { return nickOut(await row(u.id), u.premium); }
   async function nickCheck(u) {
