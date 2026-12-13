@@ -57,13 +57,13 @@ module.exports = function makeRef(ctx) {
 
   async function refInfo(id) {
     const r = await B().batch([
-      ['SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN n.passed=1 THEN 1 ELSE 0 END),0) p FROM referrals r LEFT JOIN nick_task n ON n.player=r.player WHERE r.ref=?', [id]],
+      ['SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN (EXISTS(SELECT 1 FROM deposits d WHERE d.player=r.player AND d.status=\'credited\') OR EXISTS(SELECT 1 FROM pay_invoices i WHERE i.player=r.player AND i.status=\'paid\')) THEN 1 ELSE 0 END),0) p FROM referrals r WHERE r.ref=?', [id]],
       ['SELECT pending,total FROM ref_income WHERE player=?', [id]],
-      ['SELECT r.player id, r.created, p.name, p.username, COALESCE(n.passed,0) passed FROM referrals r LEFT JOIN players p ON p.id=r.player LEFT JOIN nick_task n ON n.player=r.player WHERE r.ref=? ORDER BY r.created DESC LIMIT 50', [id]],
+      ['SELECT r.player id, r.created, p.name, p.username, CASE WHEN (EXISTS(SELECT 1 FROM deposits d WHERE d.player=r.player AND d.status=\'credited\') OR EXISTS(SELECT 1 FROM pay_invoices i WHERE i.player=r.player AND i.status=\'paid\')) THEN 1 ELSE 0 END paid FROM referrals r LEFT JOIN players p ON p.id=r.player WHERE r.ref=? ORDER BY r.created DESC LIMIT 50', [id]],
     ]);
     const inc = r[1].rows[0] || { pending: 0, total: 0 };
-    return { link: link(id), code: codeOf(id), friends: r[0].rows[0].n, passed: r[0].rows[0].p, earned: inc.total, pending: inc.pending, min: REF_MIN, pct: REF_PCT,
-      list: r[2].rows.map(x => ({ name: x.name || 'Игрок', username: x.username || '', created: x.created, passed: !!x.passed, ava: ctx.picOf(x.id) })) };
+    return { link: link(id), code: codeOf(id), friends: r[0].rows[0].n, paid: r[0].rows[0].p, earned: inc.total, pending: inc.pending, min: REF_MIN, pct: REF_PCT,
+      list: r[2].rows.map(x => ({ name: x.name || 'Игрок', username: x.username || '', created: x.created, paid: !!x.paid, ava: ctx.picOf(x.id) })) };
   }
   async function refClaim(pl) {
     const row = (await q('SELECT pending FROM ref_income WHERE player=?', [pl.id])).rows[0];
