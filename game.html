@@ -1219,9 +1219,9 @@ window.upDraw=function(){if(UST)return;var m=UMODE,sv=srcVal(),c=0,info='';
  var S1=$('usS'),D1=$('usD');
  if(m=='cc'){$('upx').textContent='Выигрыш: '+fmt(sv*UM)+' Gram'}
  else{
-  if(m=='cg'){S1.className='usl st';S1.innerHTML='<span class="ic-w"><svg viewBox="0 0 24 24" style="width:46px;height:46px;display:block;margin:0 auto 4px" aria-hidden="true"><defs><linearGradient id="gmu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#2f6bff"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#gmu)"/><path d="M7 8.2h10L12 18z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2V18" stroke="#fff" stroke-width="1.8"/></svg></span><b>'+fmt(sv)+'</b><small>твоя ставка</small>'}
+  if(m=='cg'){S1.className='usl st';S1.innerHTML='<span class="ic-w">'+__ICO(window.__CUR.k,46,'uci')+'</span><b>'+fmt(sv)+'</b><small>твоя ставка</small>'}
   else{S1.className='usl'+(US>=0&&sv?' has q'+rar(US):'');S1.innerHTML=slotGift(sv?US:-1,'Твой подарок')}
-  if(m=='gc'){D1.className='usl st';D1.innerHTML='<span class="ic-w"><svg viewBox="0 0 24 24" style="width:46px;height:46px;display:block;margin:0 auto 4px" aria-hidden="true"><defs><linearGradient id="gmu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#2f6bff"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#gmu)"/><path d="M7 8.2h10L12 18z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2V18" stroke="#fff" stroke-width="1.8"/></svg></span><b>'+(sv?fmt(sv*UM):'—')+'</b><small>выигрыш</small>'}
+  if(m=='gc'){D1.className='usl st';D1.innerHTML='<span class="ic-w">'+__ICO(window.__CUR.k,46,'uci')+'</span><b>'+(sv?fmt(sv*UM):'—')+'</b><small>выигрыш</small>'}
   else{D1.className='usl'+(UD>=0?' has q'+rar(UD):'');D1.innerHTML=slotGift(UD,'Подарок дороже')}
   info=m=='cg'?(sv?(UD>=0?'Шанс '+(c*100).toFixed(1)+'% · приз '+fmt(cv(UD))+' Gram':'Выбери подарок'):'Введи сумму'):
        m=='gc'?(sv?'Выигрыш: '+fmt(sv*UM)+' Gram':'Выбери подарок из инвентаря'):
@@ -2458,7 +2458,7 @@ mo.observe(document.body,{childList:true,subtree:true,characterData:true});walk(
 /* иконки валют: Gram / USDT / Stars / ₽ в шапке, на главной, в чипах ставок и у поля ставки */
 (function(){var k=window.__CUR.k,ok=k!=='gram'&&window.__CUR.m>0;if(!ok)k='gram';
 var st=document.createElement('style');
-st.textContent='.cic{filter:none!important;flex:none}.bal .cic,.hero .cic{width:24px;height:24px}.stake .sx:before{content:"";display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-3px;background:'+__ICOU(k)+' center/contain no-repeat}'+
+st.textContent='.uci{display:block;margin:0 auto 4px;flex:none}.cic{filter:none!important;flex:none}.bal .cic,.hero .cic{width:24px;height:24px}.stake .sx:before{content:"";display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-3px;background:'+__ICOU(k)+' center/contain no-repeat}'+
  (ok?'#v-up .upchips button:nth-child(-n+3):before,#v-jp .upchips button:nth-child(-n+3):before,#v-pvp .upchips button:nth-child(-n+3):before{background:'+__ICOU(k)+' center/contain no-repeat!important}':'');
 document.head.appendChild(st);
 if(ok)document.querySelectorAll('.bal svg.gem,.hero .hv svg.gem').forEach(function(e){e.outerHTML=__ICO(k,24,'gem cic')});
