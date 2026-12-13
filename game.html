@@ -5,6 +5,12 @@
  window.__curM=function(k,R){if(!R||!(R.gramUsd>0))return 0;if(k==='usdt')return R.gramUsd;if(k==='stars')return R.starUsd>0?R.gramUsd/R.starUsd:0;if(k==='rub')return R.usdRub>0?R.gramUsd*R.usdRub:0;return 0};
  C.f=function(v){var o=C.k==='stars'?{minimumFractionDigits:0,maximumFractionDigits:v>=100?0:v>=10?1:2}:{minimumFractionDigits:2,maximumFractionDigits:2};return v.toLocaleString('ru-RU',o)};
  try{var k=localStorage.getItem('chickyup_cur'),R=JSON.parse(localStorage.getItem('chickyup_rates')||'null'),m=window.__curM(k,R);if(m>0&&(k==='usdt'||k==='stars'||k==='rub')){C.k=k;C.m=m;C.u={usdt:'USDT',stars:'Stars',rub:'₽'}[k]}}catch(e){}
+ var IC={gram:'<defs><linearGradient id="@g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#2f6bff"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#@g)"/><path d="M7 8.2h10L12 18z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2V18" stroke="#fff" stroke-width="1.8"/>',
+ usdt:'<circle cx="12" cy="12" r="11" fill="#26a17b"/><path d="M6.3 6.8h11.4v2.3h-4.5v1.1c2.6.1 4.5.7 4.5 1.4s-1.9 1.3-4.5 1.4v4.9h-2.4v-4.9c-2.6-.1-4.5-.7-4.5-1.4s1.9-1.3 4.5-1.4V9.1H6.3zm5.7 4.9c2.1 0 3.8-.3 4.2-.6-.4-.3-2.1-.6-4.2-.6s-3.8.3-4.2.6c.4.3 2.1.6 4.2.6z" fill="#fff"/>',
+ stars:'<defs><linearGradient id="@g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient></defs><path d="M12 1.6l3.1 6.5 7.1.9-5.2 4.9 1.3 7.1L12 17.5l-6.3 3.5L7 13.9 1.8 9l7.1-.9z" fill="url(#@g)" stroke="#c97a00" stroke-width=".9" stroke-linejoin="round"/>',
+ rub:'<defs><linearGradient id="@g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5d86ff"/><stop offset="1" stop-color="#3a49c9"/></linearGradient></defs><circle cx="12" cy="12" r="11" fill="url(#@g)"/><path d="M9 6.5h4.2a2.9 2.9 0 010 5.8H9zM9 16.8v-10M7.2 14.2h6.2M7.2 12.3h5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'};
+ var icn=0;window.__ICO=function(k,z,cls){var b=(IC[k]||IC.gram).replace(/@g/g,'ic'+(++icn));return '<svg class="'+(cls||'')+'" width="'+z+'" height="'+z+'" viewBox="0 0 24 24" aria-hidden="true">'+b+'</svg>'};
+ window.__ICOU=function(k){return 'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'+(IC[k]||IC.gram).replace(/@g/g,'g')+'</svg>')+'")'};
  window.BALD=function(){var v=Math.floor(S.b)/100;if(C.k==='gram')return v;v*=C.m;return C.k==='stars'?Math.floor(v):Math.floor(v*100)/100}})();
 </script>
 <title>ChickyUp</title>
@@ -2406,15 +2412,15 @@ window.tab=function(t){if(!OPEN[t]){try{toast('🔒 Режим временно 
 var pill=document.querySelector('header .bal');if(!pill||!window.S)return;
 var KEY='chickyup_cur',R=null,cur='gram',timer=0;try{R=JSON.parse(localStorage.getItem('chickyup_rates')||'null')}catch(e){}
 try{cur=localStorage.getItem(KEY)||'gram'}catch(e){}
-var C={gram:{n:'Gram',i:'💎',u:'GRAM'},usdt:{n:'USDT',i:'₮',u:'USDT'},stars:{n:'Stars',i:'⭐',u:'STARS'},rub:{n:'RUB',i:'₽',u:'RUB'}};
+var C={gram:{n:'Gram',i:__ICO('gram',26),u:'GRAM'},usdt:{n:'USDT',i:__ICO('usdt',26),u:'USDT'},stars:{n:'Stars',i:__ICO('stars',26),u:'STARS'},rub:{n:'RUB',i:__ICO('rub',26),u:'RUB'}};
 if(!C[cur])cur='gram';
 function num(v,d){return v.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function conv(k){var g=Math.floor(S.b)/100;if(k==='gram')return num(g,2);if(!R||!(R.gramUsd>0))return '—';var usd=g*R.gramUsd;
  if(k==='usdt')return num(usd,2);if(k==='stars')return R.starUsd>0?num(Math.floor(usd/R.starUsd),0):'—';return R.usdRub>0?num(usd*R.usdRub,2):'—'}
-var st=document.createElement('style');st.textContent='.cur-on>*:not(#balx):not(#balu),.cur-hero>*:not(#hbx){display:none!important}#balu{font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.8px}'+
+var st=document.createElement('style');st.textContent='.cur-on>*:not(#balx):not(#balu):not(.cic),.cur-hero>*:not(#hbx):not(.cic){display:none!important}#balu{font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.8px}'+
 '#curm{display:none;position:fixed;inset:0;z-index:100002;background:rgba(5,7,18,.7);align-items:flex-end;justify-content:center}#curm.on{display:flex}'+
 '#curm .bx{width:100%;max-width:430px;background:#171b2e;color:#fff;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));border:1px solid rgba(255,255,255,.1)}#curm h4{margin:0 0 12px;font-size:18px}'+
-'#curm button{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:8px;padding:14px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.07);color:#fff;font:700 15px system-ui;cursor:pointer}#curm button.on{border-color:#7b61ff}#curm button i{font-style:normal;width:26px;text-align:center;font-size:18px}#curm button b{margin-left:auto}#curm small{display:block;opacity:.6;font-size:12px;line-height:1.5;margin-top:4px}';
+'#curm button{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:8px;padding:14px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.07);color:#fff;font:700 15px system-ui;cursor:pointer}#curm button.on{border-color:#7b61ff}#curm button i{font-style:normal;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:18px}#curm button b{margin-left:auto}#curm small{display:block;opacity:.6;font-size:12px;line-height:1.5;margin-top:4px}';
 document.head.appendChild(st);
 var bx=document.createElement('span');bx.id='balx';var bu=document.createElement('small');bu.id='balu';
 var m=document.createElement('div');m.id='curm';m.innerHTML='<div class="bx" role="dialog"><h4>Валюта баланса</h4>'+Object.keys(C).map(function(k){return '<button type="button" data-c="'+k+'"><i data-noi18n>'+C[k].i+'</i><span data-noi18n>'+C[k].n+'</span><b data-noi18n></b></button>'}).join('')+'<small id="curr"></small><small>Курс примерный. Баланс, ставки и выигрыши во всех играх — в выбранной валюте. Пополнение и вывод — в окне «+».</small></div>';
@@ -2446,6 +2452,16 @@ function lab(){document.querySelectorAll('.stake .sx').forEach(function(e){var t
 var mo=new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(walk)});lab()});
 ['bet','bbet','rcbet','slbet','pbet','jbet','upbet','minbet','dcbet'].forEach(function(id){var i=document.getElementById(id);if(i&&C.k!=='usdt'&&(i.value==='1'||i.value==='10'))i.value=Math.max(1,Math.round(C.m*(i.value==='10'?10:1)))});
 mo.observe(document.body,{childList:true,subtree:true,characterData:true});walk(document.body);lab();
+})();
+</script>
+<script>
+/* иконки валют: Gram / USDT / Stars / ₽ в шапке, на главной, в чипах ставок и у поля ставки */
+(function(){var k=window.__CUR.k,ok=k!=='gram'&&window.__CUR.m>0;if(!ok)k='gram';
+var st=document.createElement('style');
+st.textContent='.cic{filter:none!important;flex:none}.bal .cic,.hero .cic{width:24px;height:24px}.stake .sx:before{content:"";display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-3px;background:'+__ICOU(k)+' center/contain no-repeat}'+
+ (ok?'#v-up .upchips button:nth-child(-n+3):before,#v-jp .upchips button:nth-child(-n+3):before,#v-pvp .upchips button:nth-child(-n+3):before{background:'+__ICOU(k)+' center/contain no-repeat!important}':'');
+document.head.appendChild(st);
+if(ok)document.querySelectorAll('.bal svg.gem,.hero .hv svg.gem').forEach(function(e){e.outerHTML=__ICO(k,24,'gem cic')});
 })();
 </script>
 <script>
