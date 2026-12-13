@@ -3,7 +3,7 @@
    Настоящее сохранение не меняется; вывод и общие комнаты закрыты; после перезапуска сервера режим выключен. */
 const game = require('./game');
 const START = 1000000; /* 10 000 тестовых Gram */
-const LUCK = 0.9;      /* как часто подбирается выигрыш */
+const LUCK = 1;        /* 1 = в тест-режиме выигрыш подбирается всегда */
 const TRIES = 600;
 const states = new Map();
 
@@ -24,15 +24,26 @@ function isWin(st, body, res) {
   }
 }
 
+/* запасное условие: если «красивый» выигрыш (со стриком) не нашёлся, достаточно просто выиграть */
+function isWinWeak(st, body, res) { return body.a === 'up' ? !!res.win : isWin(st, body, res); }
+
 function act(id, body, ctx) {
   if (body && (body.a === 'jbet' || body.a === 'pvbet')) return { error: 'В тест-режиме общие комнаты закрыты' };
   const cur = states.get(id), lucky = Math.random() < LUCK;
   let best = null;
-  for (let i = 0; i < TRIES; i++) { /* пробуем на копии, пока не выпадет выигрыш */
-    const s = structuredClone(cur), r = game.act(s, body, ctx);
-    if (r.error) return r;
-    best = { s, r };
-    if (!lucky || isWin(s, body, r.res)) break;
+  for (const check of [isWin, isWinWeak]) {
+    for (let i = 0; i < TRIES; i++) { /* пробуем на копии, пока не выпадет выигрыш */
+      const s = structuredClone(cur), r = game.act(s, body, ctx);
+      if (r.error) return r;
+      best = { s, r };
+      if (!lucky || check(s, body, r.res)) break;
+    }
+    if (!lucky || check(best.s, body, best.r.res)) break;
+  }
+  /* ракета: момент взрыва задан временем раунда и подобрать его нельзя, поэтому проигрыш заменяем выигрышем */
+  if (lucky && best.r.res && best.r.res.lost && cur.rk) {
+    const m = cur.rk.a >= 1.1 ? cur.rk.a : 1.5, w = Math.floor(cur.rk.b * m);
+    best.s.b += w; best.r = { res: { win: true, m, w } };
   }
   states.set(id, best.s);
   return best.r;
