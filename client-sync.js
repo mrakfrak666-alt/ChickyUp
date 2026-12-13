@@ -4,6 +4,7 @@
  try{tg&&tg.ready&&tg.ready();tg&&tg.expand&&tg.expand()}catch(e){}
  var q=new URLSearchParams(location.search),dev=q.get('dev');
  function hdr(x){x=x||{};if(init)x['X-Init-Data']=init;else if(dev)x['X-Dev-User']=dev;return x}
+ window.iniA=function(n){return ' data-ini="'+String(n==null?'':n).replace(/[&"<>]/g,function(x){return{'&':'&amp;','"':'&quot;','<':'&lt;','>':'&gt;'}[x]})+'"'};
  window.FANUP_SERVER={ok:false,banned:false,hdr:hdr,arev:0};
  var st=Storage.prototype.setItem,t=null,last=null;FANUP_SERVER.raw=function(k,v){st.call(localStorage,k,v)};
  /* 1. Перед стартом игры синхронно забираем сохранение с сервера */
@@ -373,7 +374,7 @@
   var sy=window.scrollY;v.innerHTML='';
   /* ===== карточка игрока ===== */
   var me=el('div','pf-me'),top=el('div','pf-top'),av=el('div','pf-av'),ai=el('div','pf-ai'),ini=(u.first_name||u.username||'?').trim().charAt(0).toUpperCase();
-  if(u.photo_url){var im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onerror=function(){im.remove();ai.textContent=ini};im.src=u.photo_url;ai.appendChild(im)}else ai.textContent=ini;
+  if(u.photo_url){var im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onerror=function(){im.remove();ai.textContent=ini};im.src=u.photo_url;ai.appendChild(im)}else ai.textContent=ini;ai.setAttribute('data-ini',u.first_name||u.username||'?');
   av.appendChild(ai);av.appendChild(orb(L[3],20));top.appendChild(av);
   var nw=el('div','pf-nw');nw.appendChild(el('div','pf-nm',[u.first_name,u.last_name].filter(Boolean).join(' ')||'Игрок'));
   var sb=el('div','pf-sub');if(u.username)sb.appendChild(el('span','','@'+u.username));
