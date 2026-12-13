@@ -68,6 +68,8 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS pay_invoices_player ON pay_invoices(player)`,
   `CREATE INDEX IF NOT EXISTS pay_invoices_status ON pay_invoices(status)`,
   `CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, admin TEXT, action TEXT, target TEXT, details TEXT)`,
+  `CREATE TABLE IF NOT EXISTS promo_codes(code TEXT PRIMARY KEY, coins INTEGER NOT NULL, max_uses INTEGER NOT NULL DEFAULT 0, used INTEGER NOT NULL DEFAULT 0, expires INTEGER, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS promo_uses(code TEXT NOT NULL, player TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(code, player))`,
 ];
 
 async function open(env) {

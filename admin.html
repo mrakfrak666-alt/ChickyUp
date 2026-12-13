@@ -85,7 +85,7 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
 <div id="app" style="display:none">
  <header>
   <div class="hd"><div class="logo">🐥</div><h1>ChickyUp<small>админка</small></h1><button class="ib" title="Обновить" onclick="refresh()">↻</button><button class="ib" title="Выйти" onclick="logout()">🚪</button></div>
-  <nav class="tabs"><button data-t="ov" class="on">📊 Обзор</button><button data-t="pl">👥 Игроки</button><button data-t="wd">💸 Выводы <span id="wdc" class="cnt" style="display:none"></span></button><button data-t="dep">💎 Пополнения <span id="depc" class="cnt" style="display:none"></span></button><button data-t="gm">🎮 Игры</button><button data-t="bc">📣 Глобал сообщение</button><button data-t="more">⚙️ Ещё</button></nav>
+  <nav class="tabs"><button data-t="ov" class="on">📊 Обзор</button><button data-t="pl">👥 Игроки</button><button data-t="wd">💸 Выводы <span id="wdc" class="cnt" style="display:none"></span></button><button data-t="dep">💎 Пополнения <span id="depc" class="cnt" style="display:none"></span></button><button data-t="gm">🎮 Игры</button><button data-t="bc">📣 Глобал сообщение</button><button data-t="pr">🎟 Промокоды</button><button data-t="more">⚙️ Ещё</button></nav>
  </header>
  <main class="wrap">
   <section id="t-ov">
@@ -139,6 +139,15 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
     <div id="bcs" style="margin-top:8px"></div>
    </div>
   </section>
+  <section id="t-pr" style="display:none">
+   <h2>Промокоды</h2>
+   <div class="card">
+    <div class="hint" style="margin-bottom:8px">Игрок вводит код в Настройках и получает Gram. Один код — один раз на игрока. Лимит 0 = без лимита, срок 0 = без срока.</div>
+    <div class="row"><input id="prc" placeholder="Код, например WELCOME" maxlength="32"><input id="prg" type="number" min="0.01" step="0.01" placeholder="Gram"></div>
+    <div class="row" style="margin-top:6px"><input id="prm" type="number" min="0" step="1" placeholder="Лимит активаций (0 — без лимита)"><input id="prd" type="number" min="0" step="1" placeholder="Срок, дней (0 — без срока)"><button class="btn" onclick="addPr()">Создать</button></div>
+   </div>
+   <div id="prl" class="list" style="margin-top:6px"></div>
+  </section>
   <section id="t-more" style="display:none">
    <h2>Настройки игры</h2>
    <div class="card"><div class="hint" style="margin-bottom:8px">Значения хранятся на сервере. Ключи с префиксом <b>pub.</b> видит игра.</div>
@@ -177,7 +186,7 @@ function doLogin(){sessionStorage.removeItem('devUser');sessionStorage.adminKey=
 function doDev(){sessionStorage.removeItem('adminKey');sessionStorage.devUser=$('devid').value.trim();start()}
 function logout(){sessionStorage.clear();location.reload()}
 function go(t){var b=document.querySelector('.tabs [data-t="'+t+'"]');if(b)b.click()}
-var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep();loadPay()},gm:function(){loadGm()},bc:function(){loadBc()},more:function(){loadCfg();loadLog()}};
+var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep();loadPay()},gm:function(){loadGm()},bc:function(){loadBc()},pr:function(){loadPr()},more:function(){loadCfg();loadLog()}};
 function refresh(){LOAD[TAB]();badges();say('Обновлено')}
 function badges(){api('finance').then(function(f){var n=(f.wd.pending||{}).n||0;$('wdc').style.display=n?'inline':'none';$('wdc').textContent=n;$('depc').style.display=f.unmatched?'inline':'none';$('depc').textContent=f.unmatched}).catch(function(){})}
 
@@ -286,6 +295,12 @@ function showBc(b){if(!b||b.none){$('bcs').innerHTML='';return}var done=b.sent+b
 function loadBc(){api('broadcast').then(showBc).catch(function(){})}
 function sendBc(){var t=$('bct').value.trim();if(!t){say('Напиши текст',1);return}if(!confirm('Отправить это сообщение всем игрокам?'))return;api('broadcast','POST',{text:t}).then(function(b){$('bct').value='';$('bcn').textContent='0 / 3500';say('Рассылка запущена');showBc(b)}).catch(function(e){say(e.message,1)})}
 
+/* промокоды */
+function loadPr(){api('promo').then(function(l){$('prl').innerHTML=l.length?l.map(function(x){var ex=x.expires?(x.expires<Date.now()?'истёк':'до '+new Date(x.expires).toLocaleDateString('ru-RU')):'без срока';return '<div class="pl" style="cursor:default"><div class="m"><b>'+esc(x.code)+(x.active?'':' · выкл')+'</b><small>+'+gram(x.coins)+' · использовано '+x.used+(x.max_uses?' из '+x.max_uses:' (без лимита)')+' · '+ex+'</small></div><button class="btn s" data-c="'+esc(x.code)+'" onclick="togPr(this.dataset.c)">'+(x.active?'Выкл':'Вкл')+'</button><button class="btn r" data-c="'+esc(x.code)+'" onclick="delPr(this.dataset.c)">✕</button></div>'}).join(''):'<div class="hint">Промокодов пока нет</div>'}).catch(function(e){say(e.message,1)})}
+function addPr(){api('promo','POST',{code:$('prc').value,gram:$('prg').value,max:$('prm').value,days:$('prd').value}).then(function(){say('Промокод создан');$('prc').value=$('prg').value=$('prm').value=$('prd').value='';loadPr()}).catch(function(e){say(e.message,1)})}
+function togPr(c){api('promo','POST',{code:c,toggle:1}).then(loadPr).catch(function(e){say(e.message,1)})}
+function delPr(c){if(!confirm('Удалить промокод '+c+'?'))return;api('promo','POST',{code:c,delete:1}).then(loadPr).catch(function(e){say(e.message,1)})}
+
 /* ещё */
 function loadCfg(){api('config').then(function(c){var k=Object.keys(c);window._c=c;$('cfglist').innerHTML=k.length?k.map(function(x){return '<div class="pl" style="cursor:default"><div class="m"><b>'+esc(x)+'</b><small style="font-family:ui-monospace,monospace">'+esc(JSON.stringify(c[x]))+'</small></div><button class="btn s" data-k="'+esc(x)+'" onclick="editCfg(this.dataset.k)">Изм.</button><button class="btn r" data-k="'+esc(x)+'" onclick="delCfg(this.dataset.k)">✕</button></div>'}).join(''):'<div class="empty">Настроек пока нет</div>'})}
 function editCfg(k){$('ck').value=k;$('cv').value=JSON.stringify(window._c[k]);window.scrollTo({top:0,behavior:'smooth'})}
@@ -296,7 +311,7 @@ var LNM={balance:'Баланс изменён',gift:'Бонус',ban:'Блоки
 var LGR={money:['balance','gift','deposit','deposit-assign','withdraw-request','withdraw-paid','withdraw-rejected'],mod:['ban','unban','delete','state','message']};
 function loadLog(){api('audit').then(function(l){l=l.filter(function(x){return !F.log||LGR[F.log].indexOf(x.action)>=0});$('loglist').innerHTML=l.length?l.map(function(x){return '<div class="log"><div class="ic">'+(LIC[x.action]||'•')+'</div><div style="flex:1;min-width:0"><b>'+esc(LNM[x.action]||x.action)+'</b> <span class="hint">'+esc(x.target)+' · '+dt(x.ts)+'</span>'+(x.details?'<div class="d">'+esc(x.details)+'</div>':'')+'</div></div>'}).join(''):'<div class="empty">Пусто</div>'})}
 
-document.querySelectorAll('.tabs [data-t]').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll('.tabs [data-t]').forEach(function(x){x.classList.toggle('on',x===b)});['ov','pl','wd','dep','gm','bc','more'].forEach(function(t){$('t-'+t).style.display=t===TAB?'block':'none'});window.scrollTo(0,0);LOAD[TAB]()}});
+document.querySelectorAll('.tabs [data-t]').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll('.tabs [data-t]').forEach(function(x){x.classList.toggle('on',x===b)});['ov','pl','wd','dep','gm','bc','pr','more'].forEach(function(t){$('t-'+t).style.display=t===TAB?'block':'none'});window.scrollTo(0,0);LOAD[TAB]()}});
 seg('wdseg','wd',function(){loadWd();loadGw()});seg('depseg','dep',loadDep);seg('plf','pl',drawList);seg('logseg','log',loadLog);
 $('q').oninput=function(){clearTimeout(loadList.t);loadList.t=setTimeout(loadList,250)};$('sort').onchange=loadList;
 try{tg&&tg.ready&&tg.ready();tg&&tg.expand&&tg.expand()}catch(e){}start();

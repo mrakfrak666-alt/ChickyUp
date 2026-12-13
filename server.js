@@ -325,6 +325,25 @@ const server = http.createServer(async (req, res) => {
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
       return send(res, 200, ROCKET.info(Date.now()));
     }
+    if (p === '/api/promo' && req.method === 'POST') { /* активация промокода: один раз на игрока, лимит активаций считает сервер */
+      if (limited(ip, 12)) return send(res, 429, { error: 'Слишком много попыток, подожди минуту' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const body = await readBody(req, 512);
+      const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
+      if (testmode.get(u.id)) return send(res, 400, { error: 'Выключи тест-режим, чтобы активировать промокод' });
+      const code = String(body.code || '').trim().toUpperCase();
+      if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return send(res, 400, { error: 'Промокод не найден' });
+      const row = (await B.batch([['SELECT * FROM promo_codes WHERE code=?', [code]]]))[0].rows[0];
+      if (!row || !row.active) return send(res, 400, { error: 'Промокод не найден' });
+      if (row.expires && row.expires < now()) return send(res, 400, { error: 'Срок действия промокода истёк' });
+      const ins = (await B.batch([['INSERT OR IGNORE INTO promo_uses(code,player,ts) VALUES(?,?,?)', [code, pl.id, now()]]]))[0];
+      if (!ins.changes) return send(res, 400, { error: 'Ты уже активировал этот промокод' });
+      const claim = (await B.batch([['UPDATE promo_codes SET used=used+1 WHERE code=? AND active=1 AND (max_uses=0 OR used<max_uses)', [code]]]))[0];
+      if (!claim.changes) { await B.batch([['DELETE FROM promo_uses WHERE code=? AND player=?', [code, pl.id]]]); return send(res, 400, { error: 'Промокод уже закончился' }); }
+      await creditPlayer(pl, row.coins, '🎟 Промокод ' + code);
+      audit(pl.id, 'promo-use', code, { coins: row.coins });
+      return send(res, 200, { ok: true, coins: row.coins, state: game.pub(pl.state) });
+    }
     if (p === '/api/withdraw' && req.method === 'POST') {
       if (limited(ip, 20)) return send(res, 429, { error: 'rate' });
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
@@ -511,6 +530,22 @@ const server = http.createServer(async (req, res) => {
           return send(res, 200, { ok: true, balance: nb });
         }
         if (act === 'state') { if (!validState(b.state)) return send(res, 400, { error: 'bad state' }); pl.state = game.normalize(b.state); pl.updated = now(); pl.arev++; pl.ver++; await flush(); audit(a.id, 'state', pl.id); return send(res, 200, { ok: true }); }
+      }
+      if (route === 'promo') { /* промокоды: список, создание, включение/выключение, удаление */
+        if (req.method === 'GET') return send(res, 200, (await B.batch([['SELECT code,coins,max_uses,used,expires,active,created FROM promo_codes ORDER BY created DESC LIMIT 200', []]]))[0].rows);
+        if (req.method === 'POST') {
+          const b = await readBody(req, 2048), code = String(b.code || '').trim().toUpperCase();
+          if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return send(res, 400, { error: 'Код: 3–32 символа, латиница, цифры, _ и -' });
+          if (b.delete) { await B.batch([['DELETE FROM promo_codes WHERE code=?', [code]], ['DELETE FROM promo_uses WHERE code=?', [code]]]); audit(a.id, 'promo-delete', code); return send(res, 200, { ok: true }); }
+          if (b.toggle) { await B.batch([['UPDATE promo_codes SET active=1-active WHERE code=?', [code]]]); audit(a.id, 'promo-toggle', code); return send(res, 200, { ok: true }); }
+          const coins = Math.round(+b.gram * 100), max = Math.floor(+b.max || 0), days = +b.days || 0;
+          if (!(coins >= 1 && coins <= 100000000)) return send(res, 400, { error: 'Сумма: от 0,01 до 1 000 000 Gram' });
+          if (!(max >= 0 && max <= 1e9)) return send(res, 400, { error: 'Лимит активаций: 0 (без лимита) или больше' });
+          if (!(days >= 0 && days <= 3650)) return send(res, 400, { error: 'Срок: число дней, 0 — без срока' });
+          if ((await B.batch([['SELECT 1 FROM promo_codes WHERE code=?', [code]]]))[0].rows.length) return send(res, 400, { error: 'Такой код уже есть' });
+          await B.batch([['INSERT INTO promo_codes(code,coins,max_uses,used,expires,active,created) VALUES(?,?,?,?,?,1,?)', [code, coins, max, 0, days ? now() + Math.round(days * 864e5) : null, now()]]]);
+          audit(a.id, 'promo-create', code, { coins, max, days }); return send(res, 200, { ok: true });
+        }
       }
       if (route === 'config') {
         if (req.method === 'GET') return send(res, 200, Object.fromEntries((await B.batch([['SELECT key,value FROM config WHERE key NOT LIKE \'rk.%\'', []]]))[0].rows.map(r => [r.key, JSON.parse(r.value)])));
