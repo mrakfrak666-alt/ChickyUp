@@ -2884,7 +2884,6 @@ function upd(root){(root?[root]:document.querySelectorAll('.zq-strip')).forEach(
   if(s===3)txt=T('Забрать','Забрати','Claim')+' '+fmt(ST.n.reward);else if(s===2)txt=t>=ST.n.readyAt?T('Проверить','Перевірити','Check'):hms(ST.n.readyAt-t);else txt=T('до ','до ','up to ')+fmt(ST.n.prem)+T('/день','/день','/day');
   n.textContent=txt;n.classList.toggle('hot',nh);cn.classList.toggle('hot',nh)}else n.textContent=T('до 0,15/день','до 0,15/день','up to 0.15/day')})}
 function poll(){if(!window.FANUP_SERVER||!FANUP_SERVER.ok)return;api('/api/ref').then(function(j){ST.r=j;upd()}).catch(function(){});api('/api/nick').then(function(j){setN(j);ST.n=j;upd()}).catch(function(){})}
-var gv=document.getElementById('v-games');if(gv){var gh=gv.querySelector('h2');gv.insertBefore(strip(),gh?gh.nextSibling:gv.firstChild)}
 if(set){var old=set.querySelector('.zq-ern');if(old)old.parentNode.replaceChild(strip(),old)}
 var pv=document.getElementById('v-prof');if(pv){var pm=function(){if(!pv.querySelector('.zq-strip')&&pv.children.length){var s=strip(),h=pv.querySelector('h2');if(h)h.parentNode.insertBefore(s,h.nextSibling);else pv.insertBefore(s,pv.firstChild)}};new MutationObserver(pm).observe(pv,{childList:true});pm()}
 setInterval(function(){upd()},1000);
