@@ -18,7 +18,7 @@ module.exports = function makeBot(ctx) {
   const back = [cb('‹ Меню', 'menu')];
 
   const WELCOME = '<b>❄️ CHICKYUP 🎄</b>\nОткрывай. Рискуй. Забирай.\n\n<blockquote>🎁 Зимние кейсы с подарками\n🚀 Ракета с растущим множителем\n⚔️ PvP: битвы, Джекпот, Ice vs Fire\n🎰 Слоты, мины, дайсы и другое</blockquote>\n🏆 Борись за место в рейтинге\n🔥 Бонус за каждый день подряд\n\n<b>Утка уже ждёт, заходи греться 👇</b>';
-  const MENU = () => [[app('❄️ Играть')], [app('⚔️ Битва кейсов', '?go=cb'), app('🎁 Кейсы', '?go=cases')], [cb('💎 Пополнить', 'pay'), cb('👤 Баланс', 'bal')], [cb('📜 Правила', 'rules'), cb('🆘 Поддержка', 'help')]];
+  const MENU = () => [[app('❄️ Играть')], [cb('💎 Пополнить', 'pay'), cb('👤 Баланс', 'bal')], [cb('📜 Правила', 'rules'), cb('🆘 Поддержка', 'help')]];
   async function welcome(chat) {
     const ok = await api('sendPhoto', { chat_id: chat, photo: URL0 + '/welcome.jpg', caption: WELCOME, parse_mode: 'HTML', reply_markup: { inline_keyboard: MENU() } });
     if (!ok) await say(chat, WELCOME, MENU());
