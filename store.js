@@ -56,6 +56,8 @@ function tursoBackend(url, token) {
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, name TEXT, username TEXT, state TEXT, banned INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, updated INTEGER NOT NULL, last_seen INTEGER NOT NULL, saves INTEGER NOT NULL DEFAULT 0, arev INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS support_msgs(id INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, dir TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL, seen INTEGER NOT NULL DEFAULT 0, name TEXT, username TEXT)`,
+  `CREATE INDEX IF NOT EXISTS support_msgs_player ON support_msgs(player, id)`,
   `CREATE TABLE IF NOT EXISTS bot_users(id TEXT PRIMARY KEY, created INTEGER NOT NULL)`, /* кто писал боту, даже если не открывал игру */
   `CREATE TABLE IF NOT EXISTS config(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS deposits(hash TEXT PRIMARY KEY, lt TEXT, player TEXT, nano INTEGER NOT NULL, coins INTEGER NOT NULL, ts INTEGER NOT NULL, comment TEXT, status TEXT NOT NULL, created INTEGER NOT NULL)`,

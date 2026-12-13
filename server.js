@@ -207,7 +207,8 @@ function validAddr(a) {
 async function tgNotify(text, html) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(html ? { chat_id: id, text, parse_mode: 'HTML', disable_web_page_preview: true } : { chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
 async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
 const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify, onBot: u => BOT.update(u) });
-const BOT = require('./bot')({ BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode });
+const SUP = require('./support')({ getB: () => B, now });
+const BOT = require('./bot')({ SUP, BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode });
 const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
 const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
 /* курсы для показа баланса в другой валюте (только отображение, на ставки не влияет) */
@@ -499,6 +500,24 @@ const server = http.createServer(async (req, res) => {
         const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', iso = t => t ? new Date(t).toISOString() : '';
         const csv = '\ufeffid;name;username;banned;created;last_seen;balance_gram;deposited_gram;withdrawn_gram\n' + rows.map(x => [x.id, x.name, x.username, x.banned, iso(x.created), iso(x.last_seen), (x.bal / 100).toFixed(2), (x.dep / 100).toFixed(2), (x.wd / 100).toFixed(2)].map(q).join(';')).join('\n');
         res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="chickyup-players.csv"', 'Cache-Control': 'no-store' }); return res.end(csv);
+      }
+      if (req.method === 'GET' && route === 'support') {
+        const list = (await SUP.chats()).map(c => ({ id: c.id, name: c.name, username: c.username, text: c.text, ts: c.ts, dir: c.dir, total: Number(c.total), unread: Number(c.unread), photo: picOf(c.id) }));
+        return send(res, 200, { list, unread: list.reduce((n, c) => n + c.unread, 0) });
+      }
+      if ((m0 = /^support\/(\d{1,20})$/.exec(route))) {
+        const id = m0[1];
+        if (req.method === 'POST') {
+          const text = String((await readBody(req, 16384)).text || '').trim().slice(0, 3500); if (!text) return send(res, 400, { error: 'пустое сообщение' });
+          if (!(await SUP.thread(id)).length) return send(res, 404, { error: 'нет такого чата' });
+          if (!(await BOT.answer(id, text))) return send(res, 400, { error: 'не доставлено (игрок мог заблокировать бота)' });
+          audit(a.id, 'support-reply', id, { text: text.slice(0, 200) });
+          return send(res, 200, { ok: true });
+        }
+        const msgs = await SUP.thread(id); if (!msgs.length) return send(res, 404, { error: 'нет такого чата' });
+        await SUP.seen(id, msgs[msgs.length - 1].id);
+        const pl = await loadPlayer(id), last = msgs.filter(m => m.dir === 'in').pop() || {};
+        return send(res, 200, { player: { id, name: (pl && pl.name) || last.name, username: (pl && pl.username) || last.username, photo: picOf(id), known: !!pl, banned: !!(pl && pl.banned), balance: pl && pl.state ? pl.state.b || 0 : 0 }, msgs });
       }
       if (route === 'broadcast') {
         if (req.method === 'POST') {

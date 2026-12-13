@@ -55,10 +55,25 @@ module.exports = function makeBot(ctx) {
     return say(chat, '👤 <b>Баланс: ' + ctx.fmtG(st.b || 0) + ' Gram</b>' + (st.wg > 0 ? '\nОсталось отыграть перед выводом: ' + ctx.fmtG(st.wg) + ' Gram' : ''), [[cb('💎 Пополнить', 'pay'), app('❄️ Играть')], back]);
   }
   const rules = chat => say(chat, '📜 <b>Коротко о правилах</b>\n\n• Пополнение: перевод TON и другие способы из меню\n• Перед выводом пополнение нужно отыграть: сделать ставки на всю пополненную сумму\n• Минимум вывода: ' + ctx.fmtG(ctx.WD_MIN) + ' Gram\n• Вывод: в игре, кнопка «+» → «Вывод». Заявки обрабатываются вручную', [back]);
+  /* вопрос сохраняется во вкладку «Поддержка» админки; админам в Telegram приходит копия, на неё можно ответить reply */
+  const flood = new Map();
   async function toSupport(chat, from, msg) {
-    const head = '🆘 Вопрос от ' + esc(from.first_name || '') + (from.username ? ' @' + esc(from.username) : '') + '\nID: <code>' + from.id + '</code>\n\n' + esc(msg.text.slice(0, 1500)) + '\n\n<i>Ответь на это сообщение (reply), и бот перешлёт ответ игроку.</i>';
-    let sent = false; for (const a of ctx.ADMIN_IDS) sent = (await say(a, head)) || sent;
-    return say(chat, sent ? '✅ Вопрос отправлен. Ответ придёт сюда.' : 'Не получилось отправить, попробуй позже.', [back]);
+    const t = Date.now(), f = (flood.get(chat) || []).filter(x => t - x < WAIT);
+    if (f.length >= 20) return say(chat, 'Слишком много сообщений подряд. Подожди немного.', [back]);
+    flood.set(chat, f.concat(t));
+    const text = msg.text.trim().slice(0, 3500), name = [from.first_name, from.last_name].filter(Boolean).join(' ');
+    try { await ctx.SUP.add(from.id, 'in', text, name, from.username); }
+    catch (e) { console.error('support:', e.message); return say(chat, 'Не получилось отправить, попробуй позже.', [back]); }
+    const head = '🆘 Вопрос от ' + esc(from.first_name || '') + (from.username ? ' @' + esc(from.username) : '') + '\nID: <code>' + from.id + '</code>\n\n' + esc(text.slice(0, 1500)) + '\n\n<i>Ответь на это сообщение (reply) или открой админку → «Поддержка».</i>';
+    for (const a of ctx.ADMIN_IDS) await say(a, head);
+    waiting.set(chat, { k: 'help', t }); /* можно дописать следом, как в обычном чате */
+    return say(chat, '✅ Вопрос отправлен. Ответ придёт сюда.', [back]);
+  }
+  /* ответ админа игроку (из админки или reply в Telegram) */
+  async function answer(id, text) {
+    if (!(await say(id, '💬 <b>Поддержка:</b>\n' + esc(text), [[cb('✍️ Ответить', 'help')], back]))) return false;
+    try { await ctx.SUP.add(id, 'out', text); await ctx.SUP.seen(id); } catch (e) { console.error('support:', e.message); }
+    return true;
   }
 
   async function update(u) {
@@ -86,7 +101,7 @@ module.exports = function makeBot(ctx) {
     const ref = msg.reply_to_message;
     if (ref && ctx.ADMIN_IDS.includes(String(msg.from.id)) && ref.from && ref.from.is_bot && /^🆘 Вопрос от/.test(ref.text || '')) {
       const id = (/\nID: (\d+)\n/.exec(ref.text) || [])[1];
-      if (id) return say(chat, (await say(id, '💬 <b>Поддержка:</b>\n' + esc(text), [back])) ? '✅ Отправлено.' : 'Не доставлено: игрок мог заблокировать бота.');
+      if (id) return say(chat, (await answer(id, text)) ? '✅ Отправлено.' : 'Не доставлено: игрок мог заблокировать бота.');
     }
     const w = waiting.get(chat); waiting.delete(chat);
     if (/^\/(start|menu)\b/.test(text)) return welcome(chat);
@@ -99,5 +114,5 @@ module.exports = function makeBot(ctx) {
   }
 
   const start = () => { if (ctx.BOT_TOKEN) api('setMyCommands', { commands: [{ command: 'start', description: 'Меню' }, { command: 'pay', description: 'Пополнить' }] }); };
-  return { update, notifyDeposit, start };
+  return { update, notifyDeposit, answer, start };
 };

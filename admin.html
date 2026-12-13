@@ -72,6 +72,19 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
 #msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--c2);border:1px solid var(--acc);padding:9px 16px;border-radius:12px;display:none;z-index:30;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90vw}
 #login{max-width:400px;margin:60px auto 0}
 .prog{height:6px;border-radius:3px;background:var(--bg);overflow:hidden;margin-top:8px}.prog i{display:block;height:100%;background:var(--ok)}
+.sup .c{display:flex;gap:11px;align-items:center;padding:9px 11px;cursor:pointer;border-bottom:1px solid var(--line)}.sup .c:last-child{border-bottom:0}.sup .c:hover{background:var(--c2)}
+.sup .av,.ch-top .av{position:relative;overflow:hidden}.sup .av{width:50px;height:50px;font-size:19px}.av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sup .m{flex:1;min-width:0}.sup .l{display:flex;justify-content:space-between;gap:8px;align-items:center}.sup b{font-size:14.5px}.sup b,.sup p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sup p{margin:2px 0 0;color:var(--mut);font-size:13px}.sup time{color:var(--mut);font-size:11.5px;white-space:nowrap}
+.bdg{flex:none;min-width:21px;height:21px;border-radius:11px;padding:0 6px;font:700 12px/21px system-ui;text-align:center;background:var(--acc);color:#fff}.bdg.off{background:var(--c2);color:var(--mut)}
+#chat{position:fixed;inset:0;z-index:15;background:var(--bg);display:none;flex-direction:column;max-width:720px;margin:0 auto}#chat.on{display:flex}
+.ch-top{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--card);border-bottom:1px solid var(--line)}.ch-top .m{flex:1;min-width:0;cursor:pointer}.ch-top b,.ch-top small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-top small{color:var(--mut);font-size:12px}
+#chm{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:4px}#chm>:first-child{margin-top:auto}
+.day{align-self:center;background:var(--c2);color:var(--mut);border-radius:11px;padding:2px 10px;font-size:11.5px;margin:6px 0}
+.bb{max-width:82%;align-self:flex-start;background:var(--c2);border-radius:15px 15px 15px 5px;padding:7px 10px 5px;white-space:pre-wrap;word-break:break-word;font-size:14px}
+.bb.out{align-self:flex-end;background:#4b44b8;border-radius:15px 15px 5px 15px}.bb time{float:right;font-size:10.5px;opacity:.6;margin:6px 0 0 9px}
+.ch-in{display:flex;gap:7px;align-items:flex-end;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}.ch-in textarea{flex:1;resize:none;border-radius:20px;max-height:120px}
+.ch-in button{width:40px;height:40px;border-radius:50%;padding:0;font-size:17px;flex:none}
 </style></head><body>
 <div id="login" style="display:none" class="wrap">
  <div class="card" style="text-align:center;padding:22px 16px">
@@ -85,7 +98,7 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
 <div id="app" style="display:none">
  <header>
   <div class="hd"><div class="logo">🐥</div><h1>ChickyUp<small>админка</small></h1><button class="ib" title="Обновить" onclick="refresh()">↻</button><button class="ib" title="Выйти" onclick="logout()">🚪</button></div>
-  <nav class="tabs"><button data-t="ov" class="on">📊 Обзор</button><button data-t="pl">👥 Игроки</button><button data-t="wd">💸 Выводы <span id="wdc" class="cnt" style="display:none"></span></button><button data-t="dep">💎 Пополнения <span id="depc" class="cnt" style="display:none"></span></button><button data-t="gm">🎮 Игры</button><button data-t="bc">📣 Глобал сообщение</button><button data-t="pr">🎟 Промокоды</button><button data-t="more">⚙️ Ещё</button></nav>
+  <nav class="tabs"><button data-t="ov" class="on">📊 Обзор</button><button data-t="pl">👥 Игроки</button><button data-t="wd">💸 Выводы <span id="wdc" class="cnt" style="display:none"></span></button><button data-t="dep">💎 Пополнения <span id="depc" class="cnt" style="display:none"></span></button><button data-t="gm">🎮 Игры</button><button data-t="sup">💬 Поддержка <span id="supc" class="cnt" style="display:none"></span></button><button data-t="bc">📣 Глобал сообщение</button><button data-t="pr">🎟 Промокоды</button><button data-t="more">⚙️ Ещё</button></nav>
  </header>
  <main class="wrap">
   <section id="t-ov">
@@ -130,6 +143,10 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
    <h2>По дням</h2><div class="list" style="overflow-x:auto"><table class="tbl" id="dtbl"></table></div>
    <h2>Топ по обороту</h2><div id="top" class="list"></div>
   </section>
+  <section id="t-sup" style="display:none">
+   <h2>Чаты с игроками</h2>
+   <div id="suplist" class="list sup"></div>
+  </section>
   <section id="t-bc" style="display:none">
    <h2>Глобал сообщение</h2>
    <div class="card">
@@ -159,6 +176,7 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
   </section>
  </main>
 </div>
+<div id="chat"><div class="ch-top"><button class="ib" title="Назад" onclick="closeChat()">‹</button><div id="chh" style="display:flex;gap:9px;align-items:center;flex:1;min-width:0"></div></div><div id="chm"></div><div class="ch-in"><textarea id="cht" rows="1" maxlength="3500" placeholder="Сообщение"></textarea><button class="btn" id="chs" title="Отправить" onclick="sendChat()">➤</button></div></div>
 <div class="ov" id="ov"><div class="sheet" id="one"></div></div>
 <div id="msg"></div>
 <script>
@@ -186,9 +204,9 @@ function doLogin(){sessionStorage.removeItem('devUser');sessionStorage.adminKey=
 function doDev(){sessionStorage.removeItem('adminKey');sessionStorage.devUser=$('devid').value.trim();start()}
 function logout(){sessionStorage.clear();location.reload()}
 function go(t){var b=document.querySelector('.tabs [data-t="'+t+'"]');if(b)b.click()}
-var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep();loadPay()},gm:function(){loadGm()},bc:function(){loadBc()},pr:function(){loadPr()},more:function(){loadCfg();loadLog()}};
+var LOAD={ov:function(){loadOv()},pl:function(){loadList()},wd:function(){loadWd();loadGw()},dep:function(){loadDep();loadPay()},gm:function(){loadGm()},bc:function(){loadBc()},sup:function(){loadSup()},pr:function(){loadPr()},more:function(){loadCfg();loadLog()}};
 function refresh(){LOAD[TAB]();badges();say('Обновлено')}
-function badges(){api('finance').then(function(f){var n=(f.wd.pending||{}).n||0;$('wdc').style.display=n?'inline':'none';$('wdc').textContent=n;$('depc').style.display=f.unmatched?'inline':'none';$('depc').textContent=f.unmatched}).catch(function(){})}
+function badges(){loadSup();api('finance').then(function(f){var n=(f.wd.pending||{}).n||0;$('wdc').style.display=n?'inline':'none';$('wdc').textContent=n;$('depc').style.display=f.unmatched?'inline':'none';$('depc').textContent=f.unmatched}).catch(function(){})}
 
 /* обзор */
 function showStats(s){$('stats').innerHTML=st(s.players,'Всего')+st(s.active24h,'Онлайн 24 ч','ok')+st(s.active7d,'За 7 дней')+st(s.new24h,'Новых 24 ч')+(s.banned?st(s.banned,'В бане','bad'):'')+(s.dev?'<div class="st bad" style="grid-column:1/-1"><span>Тестовый режим сервера: BOT_TOKEN не задан, вход не проверяется.</span></div>':'')}
@@ -288,6 +306,22 @@ function loadGm(){api('games').then(function(g){var T=0,P=0;g.games.sort(functio
  $('dtbl').innerHTML=g.days.length?GH+g.days.slice().reverse().map(function(x){return grow(x,x.d.slice(8)+'.'+x.d.slice(5,7))}).join(''):'<tr><td class="empty">Нет данных</td></tr>';
  $('top').innerHTML=g.top.filter(function(x){return x.t>0}).map(function(x,i){var d=x.p-x.t;return '<div class="pl" data-id="'+esc(x.id)+'" onclick="openP(this.dataset.id)"><div style="width:18px;color:var(--mut);font-weight:800">'+(i+1)+'</div>'+av(x)+'<div class="m"><b>'+esc(x.name||x.id)+'</b><small>оборот '+gram(x.t)+'</small></div><div class="v" style="color:'+(d>=0?'var(--ok)':'var(--bad)')+'">'+(d>=0?'+':'')+gram(d)+'<small>итог игрока</small></div></div>'}).join('')||'<div class="empty">Пока никто не играл</div>'})}
 
+/* поддержка */
+var CH=null,chSig='',supT=null;
+function avp(p){return av(p).replace(/<\/div>$/,(p.photo?'<img src="'+esc(p.photo)+'" alt="" referrerpolicy="no-referrer" onerror="this.remove()">':'')+'</div>')}
+function hm(t){return new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}
+function day(t){return new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})}
+function loadSup(){api('support').then(function(d){$('supc').style.display=d.unread?'inline':'none';$('supc').textContent=d.unread;
+ $('suplist').innerHTML=d.list.length?d.list.map(function(c){return '<div class="c" data-id="'+esc(c.id)+'" onclick="openChat(this.dataset.id)">'+avp(c)+'<div class="m"><div class="l"><b>'+esc(c.name||c.id)+'</b><time>'+(day(c.ts)===day(Date.now())?hm(c.ts):new Date(c.ts).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'}))+'</time></div><div class="l"><p>'+(c.dir==='out'?'Вы: ':'')+esc(c.text)+'</p><span class="bdg'+(c.unread?'':' off')+'" title="'+(c.unread?'Новые сообщения':'Всего сообщений от игрока')+'">'+(c.unread||c.total)+'</span></div></div></div>'}).join(''):'<div class="empty">Вопросов пока нет</div>'}).catch(function(){})}
+function openChat(id){CH=id;chSig='';$('chh').innerHTML='';$('chm').innerHTML='';$('cht').value='';$('chat').classList.add('on');loadChat();clearInterval(supT);supT=setInterval(loadChat,5000)}
+function closeChat(){CH=null;clearInterval(supT);$('chat').classList.remove('on');loadSup()}
+function loadChat(){var id=CH;if(!id)return;api('support/'+id).then(function(d){if(CH!==id)return;var p=d.player,n=d.msgs.filter(function(m){return m.dir==='in'}).length,sig=d.msgs.length+':'+d.msgs[d.msgs.length-1].id+':'+p.balance;if(sig===chSig)return;chSig=sig;
+ $('chh').innerHTML=avp(p)+'<div class="m"'+(p.known?' data-id="'+esc(p.id)+'" onclick="openP(this.dataset.id)"':'')+'><b>'+esc(p.name||p.id)+(p.banned?'<span class="tag bad">бан</span>':'')+'</b><small>'+(p.username?'@'+esc(p.username)+' · ':'')+'ID '+esc(p.id)+' · сообщений: '+n+'</small></div>'+(p.known?'<button class="ib" title="Профиль игрока" data-id="'+esc(p.id)+'" onclick="openP(this.dataset.id)">👤</button>':'');
+ var last='';$('chm').innerHTML=d.msgs.map(function(m){var x=day(m.ts),s=x!==last?'<div class="day">'+x+'</div>':'';last=x;return s+'<div class="bb'+(m.dir==='out'?' out':'')+'">'+esc(m.text)+'<time>'+hm(m.ts)+'</time></div>'}).join('');
+ $('chm').scrollTop=$('chm').scrollHeight;loadSup()}).catch(function(e){say(e.message,1)})}
+function sendChat(){var id=CH,t=$('cht').value.trim();if(!id||!t)return;$('chs').disabled=true;api('support/'+id,'POST',{text:t}).then(function(){if(CH===id){$('cht').value='';loadChat()}}).catch(function(e){say(e.message,1)}).then(function(){$('chs').disabled=false})}
+$('cht').onkeydown=function(e){if(e.key==='Enter'&&!e.shiftKey&&!('ontouchstart' in window)){e.preventDefault();sendChat()}};
+
 /* рассылка */
 $('bct').oninput=function(){$('bcn').textContent=$('bct').value.length+' / 3500'};
 var bcT=null;
@@ -311,7 +345,7 @@ var LNM={balance:'Баланс изменён',gift:'Бонус',ban:'Блоки
 var LGR={money:['balance','gift','deposit','deposit-assign','withdraw-request','withdraw-paid','withdraw-rejected'],mod:['ban','unban','delete','state','message']};
 function loadLog(){api('audit').then(function(l){l=l.filter(function(x){return !F.log||LGR[F.log].indexOf(x.action)>=0});$('loglist').innerHTML=l.length?l.map(function(x){return '<div class="log"><div class="ic">'+(LIC[x.action]||'•')+'</div><div style="flex:1;min-width:0"><b>'+esc(LNM[x.action]||x.action)+'</b> <span class="hint">'+esc(x.target)+' · '+dt(x.ts)+'</span>'+(x.details?'<div class="d">'+esc(x.details)+'</div>':'')+'</div></div>'}).join(''):'<div class="empty">Пусто</div>'})}
 
-document.querySelectorAll('.tabs [data-t]').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll('.tabs [data-t]').forEach(function(x){x.classList.toggle('on',x===b)});['ov','pl','wd','dep','gm','bc','pr','more'].forEach(function(t){$('t-'+t).style.display=t===TAB?'block':'none'});window.scrollTo(0,0);LOAD[TAB]()}});
+document.querySelectorAll('.tabs [data-t]').forEach(function(b){b.onclick=function(){TAB=b.dataset.t;document.querySelectorAll('.tabs [data-t]').forEach(function(x){x.classList.toggle('on',x===b)});['ov','pl','wd','dep','gm','sup','bc','pr','more'].forEach(function(t){$('t-'+t).style.display=t===TAB?'block':'none'});window.scrollTo(0,0);LOAD[TAB]()}});
 seg('wdseg','wd',function(){loadWd();loadGw()});seg('depseg','dep',loadDep);seg('plf','pl',drawList);seg('logseg','log',loadLog);
 $('q').oninput=function(){clearTimeout(loadList.t);loadList.t=setTimeout(loadList,250)};$('sort').onchange=loadList;
 try{tg&&tg.ready&&tg.ready();tg&&tg.expand&&tg.expand()}catch(e){}start();
