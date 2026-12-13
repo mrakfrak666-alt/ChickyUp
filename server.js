@@ -190,6 +190,7 @@ async function creditPlayer(pl, coins, label, dep) { /* dep — это попо�
   st.h = [((label || '💎 Пополнение') + ' · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
   pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
   await flush();
+  if (dep) BOT.notifyDeposit(pl.id, coins);
 }
 
 /* ---------- вывод: заявки, которые владелец оплачивает сам (ключей кошелька на сервере нет) ---------- */
@@ -205,7 +206,8 @@ function validAddr(a) {
 }
 async function tgNotify(text, html) { if (!BOT_TOKEN) return; for (const id of ADMIN_IDS) { try { await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(html ? { chat_id: id, text, parse_mode: 'HTML', disable_web_page_preview: true } : { chat_id: id, text }), signal: AbortSignal.timeout(8000) }); } catch (e) { /* не вышло — заявка всё равно видна в админке */ } } }
 async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
-const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify });
+const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify, onBot: u => BOT.update(u) });
+const BOT = require('./bot')({ BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode });
 const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
 const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
 /* курсы для показа баланса в другой валюте (только отображение, на ставки не влияет) */
@@ -262,6 +264,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), p = url.pathname, ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   try {
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return send(res, 200, gameHtml(), 'text/html; charset=utf-8');
+    if (req.method === 'GET' && p === '/welcome.jpg') return send(res, 200, fs.readFileSync(path.join(__dirname, 'welcome.jpg')), 'image/jpeg');
     if (req.method === 'GET' && p === '/admin') return send(res, 200, fs.readFileSync(path.join(__dirname, 'admin.html')), 'text/html; charset=utf-8');
     if (p.startsWith('/pay/') || p.startsWith('/api/pay/')) { if (await PAY.handle(req, res, p, ip, url)) return; }
     if (req.method === 'GET' && p === '/health') return send(res, 200, { ok: true, dev: DEV, db: B.name });
@@ -646,6 +649,7 @@ async function main() {
   setInterval(flush, FLUSH_MS).unref();
   setInterval(pollDeposits, +process.env.DEP_POLL_MS || 10000).unref();
   PAY.start();
+  BOT.start();
   setTimeout(pollDeposits, 3000).unref();
   server.listen(PORT, () => {
     console.log('fanUP server: http://localhost:' + PORT + ' · база: ' + B.name + (DEV ? '  [ТЕСТОВЫЙ РЕЖИМ: BOT_TOKEN не задан]' : ''));

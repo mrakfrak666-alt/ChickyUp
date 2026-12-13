@@ -221,6 +221,8 @@
  }
 
  window.__dpOpen=open;
+ /* кнопки бота «Битва кейсов» и «Кейсы» открывают игру сразу на нужном экране */
+ var to=new URLSearchParams(location.search).get('go');if(to==='cb'||to==='cases')addEventListener('load',function(){setTimeout(function(){try{to==='cb'?window.go('cb'):window.tab('cases')}catch(e){}},100)});
  if(document.readyState==='complete')setTimeout(init,500);else addEventListener('load',function(){setTimeout(init,500)});
 })();
 /* ===== ChickyUp: вкладка «Профиль» ===== */

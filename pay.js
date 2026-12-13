@@ -181,6 +181,7 @@ module.exports = function makePay(ctx) {
     const get = async id => (await B.batch([['SELECT * FROM pay_invoices WHERE id=?', [String(id || '')]]]))[0].rows[0];
     const msg = u.message;
     if (msg && msg.chat && msg.chat.type === 'private') await B.batch([['INSERT OR IGNORE INTO bot_users(id,created) VALUES(?,?)', [String(msg.chat.id), now()]]]);
+    if (ctx.onBot && !u.pre_checkout_query && !(msg && msg.successful_payment)) { try { await ctx.onBot(u); } catch (e) { console.error('bot:', e.message); } }
     if (!STARS_ON) { /* без звёзд платёжные события не обрабатываем */ }
     else if (u.pre_checkout_query) {
       const q = u.pre_checkout_query, row = await get(q.invoice_payload);
@@ -255,7 +256,7 @@ module.exports = function makePay(ctx) {
       if (!cur) throw new Error('getWebhookInfo не ответил');
       if (cur.url && !cur.url.startsWith(PUBLIC_URL + '/pay/tg/')) return console.log('Вебхук бота занят другим сервисом, /start не записывается');
     }
-    const r = await tgApi('setWebhook', { url: PUBLIC_URL + '/pay/tg/' + SECRET, allowed_updates: ['pre_checkout_query', 'message'], secret_token: TG_SECRET });
+    const r = await tgApi('setWebhook', { url: PUBLIC_URL + '/pay/tg/' + SECRET, allowed_updates: ['pre_checkout_query', 'message', 'callback_query'], secret_token: TG_SECRET });
     console.log('Вебхук бота:', r.json && r.json.ok ? 'ok' : JSON.stringify(r.json));
   }
 
@@ -277,5 +278,5 @@ module.exports = function makePay(ctx) {
     };
   }
 
-  return { handle, start, adminInfo, settle, enabled, usdPerGram, STARS_USD };
+  return { handle, start, adminInfo, settle, enabled, create, usdPerGram, STARS_USD };
 };
