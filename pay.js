@@ -77,7 +77,7 @@ module.exports = function makePay(ctx) {
     const up = (await B.batch([["UPDATE pay_invoices SET status='paid', paid_at=?, ext_id=COALESCE(ext_id,?) WHERE id=? AND status IN ('pending','expired')", [now(), opt.ext != null ? String(opt.ext) : null, id]]]))[0];
     if (up.changes !== 1) return false;
     const pl = await ctx.loadPlayer(row.player);
-    if (pl) await ctx.creditPlayer(pl, row.coins, '💎 Пополнение · ' + PROV[row.provider].name);
+    if (pl) await ctx.creditPlayer(pl, row.coins, '💎 Пополнение · ' + PROV[row.provider].name, true);
     ctx.audit('system', 'pay-credit', row.player, { id, provider: row.provider, coins: row.coins });
     return true;
   }

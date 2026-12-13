@@ -38,6 +38,7 @@ function keepPd(st) { const k = st.pd; if (k == null) return; st.pd = null; addG
 function rec(st, game, bet, pay) {
   const s = st.stats && typeof st.stats === 'object' ? st.stats : (st.stats = {});
   bet = Math.max(0, Math.round(bet || 0)); pay = Math.max(0, Math.round(pay || 0));
+  if (st.wg > 0) st.wg = Math.max(0, st.wg - bet); /* отыгрыш пополнения */
   s.n = (s.n || 0) + 1; s.t = (s.t || 0) + bet; s.p = (s.p || 0) + pay; s.gm = s.gm || {}; s.gm[game] = (s.gm[game] || 0) + 1;
   s.gt = s.gt || {}; const g = s.gt[game] || (s.gt[game] = [0, 0]); g[0] += bet; g[1] += pay;
   if (!s.f) s.f = Date.now();

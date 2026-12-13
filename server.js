@@ -176,15 +176,17 @@ function rawAddr(a) {
 }
 const DEP_RAW = rawAddr(DEP_ADDR);
 const fmtG = c => (c / 100).toFixed(2).replace('.', ',');
+const wagerErr = st => 'Сначала отыграй пополнение: осталось поставить ' + fmtG(st.wg) + ' Gram';
 function commentOf(m) {
   const mc = m.message_content || {}, d = mc.decoded;
   if (d && typeof d === 'object') { if (typeof d.comment === 'string') return d.comment; if (typeof d.text === 'string') return d.text; }
   if (mc.body) { try { const x = /\x00\x00\x00\x00(CUP-[\w-]{1,32})/.exec(Buffer.from(mc.body, 'base64').toString('latin1')); if (x) return x[1]; } catch (e) {} }
   return '';
 }
-async function creditPlayer(pl, coins, label) {
+async function creditPlayer(pl, coins, label, dep) { /* dep — это пополнение: его нужно отыграть перед выводом */
   const st = game.normalize(pl.state || game.defaultState());
   st.b = (+st.b || 0) + coins;
+  if (dep) st.wg = (+st.wg || 0) + coins;
   st.h = [((label || '💎 Пополнение') + ' · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
   pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
   await flush();
@@ -239,7 +241,7 @@ async function handleTx(t) {
   if (mm) { pl = await loadPlayer(mm[1]); if (pl) { coins = Math.floor(nano * GRAM_PER_TON / 1e7); status = nano / 1e9 + 1e-12 >= MIN_TON && coins > 0 ? 'pending' : 'small'; } }
   const ins = (await B.batch([['INSERT OR IGNORE INTO deposits(hash,lt,player,nano,coins,ts,comment,status,created) VALUES(?,?,?,?,?,?,?,?,?)', [hash, String(t.lt || ''), pl ? pl.id : null, nano, coins, ts, comment, status, now()]]]))[0];
   if (ins.changes !== 1 || status !== 'pending') return; /* уже видели этот платёж — второй раз не засчитываем */
-  await creditPlayer(pl, coins);
+  await creditPlayer(pl, coins, undefined, true);
   await B.batch([["UPDATE deposits SET status='credited' WHERE hash=? AND status='pending'", [hash]]]);
   audit('system', 'deposit', pl.id, { hash, ton: nano / 1e9, coins });
 }
@@ -374,6 +376,7 @@ const server = http.createServer(async (req, res) => {
       const addr = String(body.addr || '').trim(), st = pl.state;
       if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
       let coins = body.coins, amount = null;
+      if (st.wg > 0) return send(res, 400, { error: wagerErr(st) });
       if (cur !== 'gram') {
         /* игрок вводит сумму сразу в USDT/Stars, Gram считаем по курсу (до списания) */
         amount = body.amount;
@@ -385,6 +388,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (!Number.isInteger(coins) || coins < WD_MIN) return send(res, 400, { error: 'Минимум для вывода — ' + fmtG(WD_MIN) + ' Gram' });
       if (cur === 'stars' ? !/^@?[A-Za-z][A-Za-z0-9_]{3,31}$/.test(addr) : !validAddr(addr)) return send(res, 400, { error: cur === 'stars' ? 'Укажи @username в Telegram' : 'Неверный адрес TON-кошелька' });
+      if (st.wg > 0) return send(res, 400, { error: wagerErr(st) }); /* пополнение могло прийти, пока узнавали курс */
       if (st.b < coins) return send(res, 400, { error: 'Не хватает Gram' });
       st.b -= coins; pl.ver++; pl.updated = now(); /* списали сразу, до любых ожиданий */
       const refund = () => { st.b += coins; pl.ver++; };
@@ -412,6 +416,7 @@ const server = http.createServer(async (req, res) => {
       if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
       if (!Number.isInteger(k) || k < 0 || !game.NF[k]) return send(res, 400, { error: 'bad' });
       if (!((st.g && st.g[k]) > 0)) return send(res, 400, { error: 'Такого подарка нет в инвентаре' });
+      if (st.wg > 0) return send(res, 400, { error: wagerErr(st) });
             st.g[k]--; if (!st.g[k]) delete st.g[k]; pl.ver++; pl.updated = now(); /* списали сразу */
       const giveBack = () => { st.g[k] = (st.g[k] || 0) + 1; pl.ver++; };
       try {
@@ -581,7 +586,7 @@ const server = http.createServer(async (req, res) => {
         const coins = Math.floor(d.nano * GRAM_PER_TON / 1e7); if (!(coins > 0)) return send(res, 400, { error: 'сумма слишком мала' });
         const up = (await B.batch([["UPDATE deposits SET status='pending', player=?, coins=? WHERE hash=? AND status IN ('unmatched','small')", [pl.id, coins, d.hash]]]))[0];
         if (up.changes !== 1) return send(res, 409, { error: 'занято' });
-        await creditPlayer(pl, coins); await B.batch([["UPDATE deposits SET status='credited' WHERE hash=?", [d.hash]]]);
+        await creditPlayer(pl, coins, undefined, true); await B.batch([["UPDATE deposits SET status='credited' WHERE hash=?", [d.hash]]]);
         audit(a.id, 'deposit-assign', pl.id, { hash: d.hash, coins }); return send(res, 200, { ok: true, coins });
       }
       if (req.method === 'GET' && route === 'pay') return send(res, 200, await PAY.adminInfo());
