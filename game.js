@@ -4,12 +4,14 @@ const crypto = require('node:crypto');
 const D = require('./gamedata.json');
 const NF = D.NF, NT = D.NT, CASES = D.CASES;
 const rnd = () => crypto.randomInt(0, 140737488355328) / 140737488355328; /* равномерное число [0,1) от криптографического генератора */
-const cv = k => Math.round(NF[k][1] * 100);
+const cv = k => NF[k] ? Math.round(NF[k][1] * 100) : 0;
 const fmt = n => (Math.floor(n) / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nm = k => '[nft:' + k + '] ' + NF[k][0];
 
 function pk() { const r = rnd() * NT; let a = 0; for (let i = 0; i < NF.length; i++) { a += NF[i][2]; if (r < a) return i; } return 4; }
-function pkc(i) {
+function pkc(i) { /* -1 = «пусто» (у кейсов с таблицей шансов CASES[i][5] = [[вероятность, [подарки]], ...]) */
+  const TB = CASES[i] && CASES[i][5];
+  if (TB) { let r = rnd(); for (const [p, L] of TB) { if (r < p) { let T = 0; L.forEach(k => { T += NF[k][2]; }); let q = rnd() * T; for (const k of L) { q -= NF[k][2]; if (q < 0) return k; } return L[0]; } r -= p; } return -1; }
   const E = CASES[i] && CASES[i][3];
   if (E) { let T = 0; E.forEach(k => { T += NF[k][2]; }); let q = rnd() * T; for (const k of E) { q -= NF[k][2]; if (q < 0) return k; } return E[0]; }
   return pk();
@@ -196,7 +198,7 @@ const validBet = (st, a) => { if (!Number.isInteger(a) || a < 10) return 'Мин
 
 /* ---- битва кейсов ---- */
 function battle(st, b) {
-  const c = b.c, n = b.n; if (!Number.isInteger(c) || !CASES[c]) return { error: 'нет такого кейса' };
+  const c = b.c, n = b.n; if (!Number.isInteger(c) || !CASES[c] || CASES[c][5]) return { error: 'нет такого кейса' };
   if (![1, 2, 3].includes(n)) return { error: 'bad' };
   const p = CASES[c][0] * 3; if (st.b < p) return { error: 'Не хватает Gram' };
   keepPd(st); st.b -= p; st.tc += 3;
@@ -264,11 +266,20 @@ function rocket(st, b, ctx) {
 
 function act(st, b, ctx) {
   switch (b && b.a) {
-    case 'open': { /* открыть кейс */
+    case 'open': { /* открыть кейс (n = 1…5 штук сразу) */
       const i = b.i; if (!Number.isInteger(i) || !CASES[i]) return { error: 'нет такого кейса' };
-      const p = CASES[i][0]; if (st.b < p) return { error: 'Не хватает Gram' };
-      keepPd(st); st.b -= p; st.tc++;
-      const w = pkc(i); rec(st, 'cases', p, cv(w)); st.pd = w; st.sn[w] = 1; return { res: { w } };
+      const n = b.n === undefined ? 1 : b.n; if (!Number.isInteger(n) || n < 1 || n > 5) return { error: 'Можно открыть от 1 до 5 кейсов' };
+      const p1 = CASES[i][0], p = p1 * n; if (st.b < p) return { error: 'Не хватает Gram' };
+      keepPd(st); st.b -= p; st.tc += n;
+      if (n === 1) { const w = pkc(i); rec(st, 'cases', p1, cv(w)); if (w >= 0) { st.pd = w; st.sn[w] = 1; } return { res: { w } }; }
+      const ws = []; /* несколько кейсов: подарки сразу попадают в инвентарь, продать их можно одной кнопкой */
+      for (let q = 0; q < n; q++) { const w = pkc(i); ws.push(w); rec(st, 'cases', p1, cv(w)); if (w >= 0) { addG(st, w); hist(st, nm(w) + ' · из кейса'); } }
+      return { res: { w: ws[0], ws } };
+    }
+    case 'gsellm': { /* продать набор подарков из инвентаря (результат нескольких кейсов) */
+      const ks = b.ks; if (!Array.isArray(ks) || !ks.length || ks.length > 5 || !ks.every(isIdx)) return { error: 'bad' };
+      let v = 0, c = 0; for (const k of ks) { if (st.g[k] > 0) { st.g[k]--; if (!st.g[k]) delete st.g[k]; v += cv(k); c++; } }
+      if (!c) return { error: 'нет такого подарка' }; st.b += v; hist(st, 'Продано из кейсов: ' + c + ' шт · +' + fmt(v) + ' Gram'); return { res: { v } };
     }
     case 'up': return upgrade(st, b);
     case 'slot': return slot(st, b);

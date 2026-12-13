@@ -13,7 +13,7 @@ const get = id => states.get(id) || null;
 
 function isWin(st, body, res) {
   switch (body.a) {
-    case 'open': return game.cv(res.w) > game.CASES[body.i][0];
+    case 'open': return res.ws ? res.ws.reduce((t, k) => t + game.cv(k), 0) > game.CASES[body.i][0] * res.ws.length : game.cv(res.w) > game.CASES[body.i][0];
     case 'up': return res.win && res.sk && res.K > 0; /* сразу со стриком */
     case 'slot': return res.pay > body.bet;
     case 'dice': case 'race': return !!(res.win || res.won);
