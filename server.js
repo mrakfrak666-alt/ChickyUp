@@ -9,12 +9,25 @@ const game = require('./game');
 const rocketLib = require('./rocket');
 const roomsLib = require('./rooms');
 const testmode = require('./testmode');
+const BATTLES = require('./battles').make();
 let ROCKET = null, ROOMS = null;
 const settling = new Map();
 async function settleRoom(g, n) { /* выплаты раунда: сервер сам начисляет победителям сразу после закрытия ставок */
   const k = g + n; if (settling.has(k)) return settling.get(k);
   const pr = (async () => { for (const o of ROOMS.settleList(g, n)) { const pl = await loadPlayer(o.pid), f = g === 'jp' ? 'jp' : 'pv'; const st = pl && pl.state; if (!st || !st[f] || st[f].r !== n) continue; game.rec(st, g === 'jp' ? 'jackpot' : 'pvp', o.amt, o.win); if (o.win > 0) { st.b += o.win; st.h = [(g === 'jp' ? '🏆 Джекпот' : '❄️🔥 Ice vs Fire') + ' · +' + fmtG(o.win) + ' Gram'].concat(st.h || []).slice(0, 40); } st[f] = null; pl.ver++; pl.updated = now(); } })();
   settling.set(k, pr); setTimeout(() => settling.delete(k), 60000).unref(); return pr;
+}
+
+async function startBattle(id) { /* лобби заполнилось: грузим всех игроков и разыгрываем одним шагом */
+  const l = BATTLES.get(id); if (!l || !BATTLES.full(l) || l.starting) return;
+  l.starting = true;
+  try {
+    const list = [];
+    for (const s of l.seats) if (s.pid) list.push(await loadPlayer(s.pid));
+    const states = new Map(list.filter(p => p && !p.banned && p.state).map(p => [p.id, p.state]));
+    if (BATTLES.get(id) !== l) return;
+    if (game.battlePlay(BATTLES, l, states, Date.now())) for (const p of list) if (p) { p.updated = now(); p.pend++; p.ver++; }
+  } finally { l.starting = false; }
 }
 
 
@@ -269,7 +282,7 @@ const server = http.createServer(async (req, res) => {
       if (!pl.state || !pl.state.srv) { pl.state = game.normalize(pl.state); pl.ver++; } /* баланс и подарки хранит только сервер */
       const test = ADMIN_IDS.includes(u.id) && testmode.get(u.id);
       if (req.method === 'GET' && test) return send(res, 200, { state: game.pub(test), arev: pl.arev, config: cfgPublic() });
-      if (req.method === 'GET') { if (game.reconcile(pl.state, { rooms: ROOMS, now: Date.now() })) pl.ver++; }
+      if (req.method === 'GET') { if (game.reconcile(pl.state, { rooms: ROOMS, battles: BATTLES, pid: pl.id, now: Date.now() })) pl.ver++; }
       if (req.method === 'GET') return send(res, 200, { state: game.pub(pl.state), arev: pl.arev, config: cfgPublic() });
       if (req.method === 'PUT') { /* из браузера баланс, подарки и результаты не принимаются вообще — это просто «я жив» */
         await readBody(req, MAX_STATE + 1024);
@@ -288,9 +301,10 @@ const server = http.createServer(async (req, res) => {
         return t.error ? send(res, 400, { error: t.error, state: st }) : send(res, 200, { state: st, res: t.res });
       }
       if (!pl.state || !pl.state.srv) pl.state = game.normalize(pl.state);
-      const r = game.act(pl.state, body, { rocket: ROCKET, rooms: ROOMS, pid: pl.id, name: pl.name, now: Date.now() });
+      const r = game.act(pl.state, body, { rocket: ROCKET, rooms: ROOMS, battles: BATTLES, pid: pl.id, name: pl.name, now: Date.now() });
       if (r.error) return send(res, 400, { error: r.error, state: game.pub(pl.state) });
       pl.updated = now(); pl.pend++; pl.ver++;
+      if (r.res && r.res.start) await startBattle(r.res.start).catch(e => console.error('battle', e.message));
       return send(res, 200, { state: game.pub(pl.state), res: r.res });
     }
     if (req.method === 'GET' && p === '/api/top') { /* рейтинг: только настоящие игроки из базы, без заблокированных */
@@ -319,6 +333,12 @@ const server = http.createServer(async (req, res) => {
       if (ROOMS.closedNow(g, n, t)) await settleRoom(g, n);
       await ensurePlayer(u);
       return send(res, 200, ROOMS.view(g, t, u.id, picOf));
+    }
+    if (req.method === 'GET' && p === '/api/battles') {
+      if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const me = await ensurePlayer(u); if (me.banned) return send(res, 403, { banned: true });
+      return send(res, 200, BATTLES.view(u.id, Date.now(), picOf));
     }
     if (req.method === 'GET' && p === '/api/rocket') {
       if (limited(ip, 900)) return send(res, 429, { error: 'rate' });
@@ -617,6 +637,7 @@ async function main() {
     ROOMS = roomsLib.make(+JSON.parse(ep.value));
   } catch (e) { console.error('rocket init:', e.message); ROCKET = rocketLib.make(require('node:crypto').randomBytes(32).toString('hex'), now()); ROOMS = roomsLib.make(now()); }
   setInterval(() => { const t = Date.now(); for (const g of ['jp', 'pv']) { const n = ROOMS.rno(g, t); if (ROOMS.closedNow(g, n, t)) settleRoom(g, n).catch(() => {}); if (n > 0) settleRoom(g, n - 1).catch(() => {}); } }, 1000).unref();
+  setInterval(() => { for (const l of BATTLES.sweep(Date.now())) startBattle(l.id).catch(e => console.error('battle', e.message)); }, 5000).unref();
   setInterval(flush, FLUSH_MS).unref();
   setInterval(pollDeposits, +process.env.DEP_POLL_MS || 10000).unref();
   PAY.start();

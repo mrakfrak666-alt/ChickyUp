@@ -28,7 +28,7 @@ function isWin(st, body, res) {
 function isWinWeak(st, body, res) { return body.a === 'up' ? !!res.win : isWin(st, body, res); }
 
 function act(id, body, ctx) {
-  if (body && (body.a === 'jbet' || body.a === 'pvbet')) return { error: 'В тест-режиме общие комнаты закрыты' };
+  if (body && (body.a === 'jbet' || body.a === 'pvbet' || /^cb(new|join|bot|leave)$/.test(body.a))) return { error: 'В тест-режиме общие комнаты закрыты' };
   const cur = states.get(id), lucky = Math.random() < LUCK;
   let best = null;
   for (const check of [isWin, isWinWeak]) {

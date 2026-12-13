@@ -197,19 +197,86 @@ const ri = (a, b) => a + crypto.randomInt(0, b - a + 1);
 const validBet = (st, a) => { if (!Number.isInteger(a) || a < 10) return 'Минимальная ставка 0,1 Gram'; if (a > st.b) return 'Не хватает Gram'; return null; };
 
 /* ---- битва кейсов ---- */
+/* cs = [[кейс, сколько раз открыть (1…5)], …] -> раунды от дешёвых к дорогим и цена участия */
+function cbSet(cs) {
+  if (!Array.isArray(cs) || !cs.length || cs.length > CASES.length) return null;
+  const seen = new Set(); let p = 0; const list = [];
+  for (const x of cs) {
+    if (!Array.isArray(x)) return null; const [c, q] = x;
+    if (!Number.isInteger(c) || !CASES[c] || CASES[c][5] || seen.has(c) || !Number.isInteger(q) || q < 1 || q > 5) return null;
+    seen.add(c); p += CASES[c][0] * q; list.push([c, q]);
+  }
+  list.sort((a, z) => CASES[a[0]][0] - CASES[z[0]][0] || a[0] - z[0]);
+  const r = []; list.forEach(([c, q]) => { for (let i = 0; i < q; i++) r.push(c); });
+  return { cs: list, r, p };
+}
 function battle(st, b) {
-  const c = b.c, n = b.n; if (!Number.isInteger(c) || !CASES[c] || CASES[c][5]) return { error: 'нет такого кейса' };
+  const S = cbSet(b.cs), n = b.n; if (!S) return { error: 'нет такого кейса' };
   if (![1, 2, 3].includes(n)) return { error: 'bad' };
-  const p = CASES[c][0] * 3; if (st.b < p) return { error: 'Не хватает Gram' };
-  keepPd(st); st.b -= p; st.tc += 3;
+  const p = S.p; if (st.b < p) return { error: 'Не хватает Gram' };
+  keepPd(st); st.b -= p; st.tc += S.r.length;
   const d = [], sums = []; let mx = -1, ties = [];
-  for (let j = 0; j <= n; j++) { const row = [pkc(c), pkc(c), pkc(c)]; d.push(row); const t = row.reduce((a, k) => a + cv(k), 0); sums.push(t); if (t > mx) { mx = t; ties = [j]; } else if (t === mx) ties.push(j); }
+  for (let j = 0; j <= n; j++) { const row = S.r.map(pkc); d.push(row); const t = row.reduce((a, k) => a + cv(k), 0); sums.push(t); if (t > mx) { mx = t; ties = [j]; } else if (t === mx) ties.push(j); }
   const w = ties[crypto.randomInt(0, ties.length)];
   const ks = (w === 0 ? [].concat(...d) : d[0].slice()).sort((a, z) => cv(z) - cv(a));
   rec(st, 'battle', p, w === 0 ? ks.reduce((a, k) => a + cv(k), 0) : 0);
   if (w === 0) { ks.forEach(k => addG(st, k)); hist(st, nm(ks[0]) + ' · победа в битве кейсов, ' + ks.length + ' подарков'); }
   else hist(st, nm(ks[0]) + ' · проигрыш в битве, −' + fmt(p) + ' Gram');
-  return { res: { d, w, p } };
+  return { res: { d, w, p, r: S.r } };
+}
+
+/* ---- битва кейсов с живыми игроками (лобби, см. battles.js) ---- */
+function cbLobby(st, b, ctx) {
+  const L = ctx && ctx.battles; if (!L) return { error: 'битва недоступна' };
+  reconcile(st, ctx);
+  const mine = L.of(ctx.pid);
+  if (b.a === 'cbnew') {
+    const S = cbSet(b.cs), n = b.n; if (!S) return { error: 'нет такого кейса' };
+    if (![1, 2, 3].includes(n)) return { error: 'bad' };
+    if (mine) return { error: 'Ты уже в битве' };
+    const p = S.p; if (st.b < p) return { error: 'Не хватает Gram' };
+    const l = L.create(ctx.pid, ctx.name, S, n + 1, ctx.now); if (!l) return { error: 'Слишком много открытых битв, зайди в чужую' };
+    keepPd(st); st.b -= p; st.cbw = { id: l.id, p };
+    return { res: { id: l.id } };
+  }
+  if (b.a === 'cbjoin') {
+    if (mine) return { error: 'Ты уже в битве' };
+    const l = L.get(String(b.id)); if (!l || L.full(l)) return { error: 'Эта битва уже началась или закрыта' };
+    if (st.b < l.p) return { error: 'Не хватает Gram' };
+    L.join(l, ctx.pid, ctx.name); keepPd(st); st.b -= l.p; st.cbw = { id: l.id, p: l.p };
+    return { res: { id: l.id, start: L.full(l) ? l.id : null } };
+  }
+  if (!mine) return { error: 'Битва уже началась или закрыта' };
+  if (L.full(mine)) return { error: 'Битва уже началась' };
+  if (b.a === 'cbbot') {
+    if (mine.seats[0].pid !== ctx.pid) return { error: 'Бота зовёт только создатель битвы' };
+    L.addBot(mine); return { res: { id: mine.id, start: L.full(mine) ? mine.id : null } };
+  }
+  /* выход: создатель закрывает битву (остальным ставка вернётся сама), игрок просто освобождает место */
+  if (mine.seats[0].pid === ctx.pid) L.remove(mine.id); else L.leave(mine, ctx.pid);
+  st.b += st.cbw && st.cbw.id === mine.id ? st.cbw.p : 0; st.cbw = null;
+  return { res: {} };
+}
+/* Розыгрыш полного лобби. Без пауз: states = Map(pid -> st) уже загружены. Возвращает false, если кто-то выбыл. */
+function battlePlay(L, l, states, now) {
+  const gone = l.seats.filter(s => s.pid && !(states.get(s.pid) && states.get(s.pid).cbw && states.get(s.pid).cbw.id === l.id));
+  if (gone.length) {
+    if (gone.includes(l.seats[0])) L.remove(l.id); else gone.forEach(s => L.leave(l, s.pid));
+    return false;
+  }
+  const d = [], sums = []; let mx = -1, ties = [];
+  l.seats.forEach((s, j) => { const row = l.r.map(pkc); d.push(row); const t = row.reduce((a, k) => a + cv(k), 0); sums.push(t); if (t > mx) { mx = t; ties = [j]; } else if (t === mx) ties.push(j); });
+  const w = ties[crypto.randomInt(0, ties.length)];
+  l.seats.forEach((s, j) => {
+    if (!s.pid) return;
+    const st = states.get(s.pid), win = j === w, ks = (win ? [].concat(...d) : d[j].slice()).sort((a, z) => cv(z) - cv(a));
+    st.cbw = null; st.tc = (st.tc || 0) + l.r.length;
+    rec(st, 'battle', l.p, win ? ks.reduce((a, k) => a + cv(k), 0) : 0);
+    if (win) { ks.forEach(k => addG(st, k)); hist(st, nm(ks[0]) + ' · победа в битве кейсов, ' + ks.length + ' подарков'); }
+    else hist(st, nm(ks[0]) + ' · проигрыш в битве, −' + fmt(l.p) + ' Gram');
+  });
+  L.finish(l, d, w, now);
+  return true;
 }
 
 /* ---- общие комнаты: джекпот и Ice vs Fire (ставки и выплаты проводит сервер, см. rooms.js) ---- */
@@ -234,7 +301,10 @@ function pvbet(st, b, ctx) {
 }
 /* ставка осталась без раунда (например, сервер перезапускали) — возвращаем её */
 function reconcile(st, ctx) {
-  let ch = false; if (!ctx || !ctx.rooms) return ch;
+  let ch = false; if (!ctx) return ch;
+  if (ctx.battles && st.cbw && !ctx.battles.has(st.cbw.id)) { st.b += st.cbw.p; st.cbw = null; ch = true; } /* лобби пропало — возвращаем ставку */
+  if (ctx.battles && st.cbw) { const l = ctx.battles.get(st.cbw.id); if (!l.seats.some(s => s.pid === ctx.pid)) { st.b += st.cbw.p; st.cbw = null; ch = true; } }
+  if (!ctx.rooms) return ch;
   if (st.jp && st.jp.r < ctx.rooms.rno('jp', ctx.now)) { st.b += st.jp.my; st.jp = null; ch = true; }
   if (st.pv && st.pv.r < ctx.rooms.rno('pv', ctx.now)) { st.b += st.pv.b; st.pv = null; ch = true; }
   return ch;
@@ -277,7 +347,7 @@ function act(st, b, ctx) {
       return { res: { w: ws[0], ws } };
     }
     case 'gsellm': { /* продать набор подарков из инвентаря (результат нескольких кейсов) */
-      const ks = b.ks; if (!Array.isArray(ks) || !ks.length || ks.length > 5 || !ks.every(isIdx)) return { error: 'bad' };
+      const ks = b.ks; if (!Array.isArray(ks) || !ks.length || ks.length > 300 || !ks.every(isIdx)) return { error: 'bad' };
       let v = 0, c = 0; for (const k of ks) { if (st.g[k] > 0) { st.g[k]--; if (!st.g[k]) delete st.g[k]; v += cv(k); c++; } }
       if (!c) return { error: 'нет такого подарка' }; st.b += v; hist(st, 'Продано из кейсов: ' + c + ' шт · +' + fmt(v) + ' Gram'); return { res: { v } };
     }
@@ -288,6 +358,7 @@ function act(st, b, ctx) {
     case 'bstart': case 'bjump': case 'bcash': return bunny(st, b);
     case 'race': return race(st, b);
     case 'cb': return battle(st, b);
+    case 'cbnew': case 'cbjoin': case 'cbbot': case 'cbleave': return cbLobby(st, b, ctx);
     case 'jbet': return jbet(st, b, ctx);
     case 'pvbet': return pvbet(st, b, ctx);
     case 'sync': reconcile(st, ctx); return { res: {} };
@@ -310,4 +381,4 @@ function act(st, b, ctx) {
   return { error: 'неизвестное действие' };
 }
 const pub = st => { const o = {}; for (const k of Object.keys(st)) if (k[0] !== '_') o[k] = st[k]; return o; };
-module.exports = { rec, reconcile, pub, act, defaultState, normalize, cv, NF, CASES };
+module.exports = { battlePlay, rec, reconcile, pub, act, defaultState, normalize, cv, NF, CASES };
