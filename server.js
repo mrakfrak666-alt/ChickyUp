@@ -65,6 +65,8 @@ async function loadPlayer(id) {
 async function ensurePlayer(u) {
   let p = await loadPlayer(u.id), t = now();
   if (!p) {
+    const sp = /^r(\d{1,20})$/.exec(u.startParam || ''); /* открыл игру по ссылке друга */
+    if (sp) { try { await REF.bind(u.id, sp[1], 'start'); } catch (e) { console.error('ref', e.message); } }
     await B.batch([['INSERT OR IGNORE INTO players(id,name,username,state,created,updated,last_seen) VALUES(?,?,?,?,?,?,?)', [u.id, u.name, u.username, null, t, t, t]]]);
     p = await loadPlayer(u.id);
   }
@@ -105,7 +107,7 @@ function checkInitData(raw) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   const ad = +p.get('auth_date');
   if (!ad || Date.now() / 1000 - ad > AUTH_MAX_AGE) return null;
-  try { const u = JSON.parse(p.get('user')); if (!u || !u.id) return null; return { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '', photo: tgPhoto(u.photo_url) }; } catch (e) { return null; }
+  try { const u = JSON.parse(p.get('user')); if (!u || !u.id) return null; return { id: String(u.id), name: [u.first_name, u.last_name].filter(Boolean).join(' '), username: u.username || '', photo: tgPhoto(u.photo_url), premium: !!u.is_premium, startParam: String(p.get('start_param') || '').slice(0, 64) }; } catch (e) { return null; }
 }
 function safeEq(a, b) { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); }
 function authUser(req) {
@@ -183,14 +185,14 @@ function commentOf(m) {
   if (mc.body) { try { const x = /\x00\x00\x00\x00(CUP-[\w-]{1,32})/.exec(Buffer.from(mc.body, 'base64').toString('latin1')); if (x) return x[1]; } catch (e) {} }
   return '';
 }
-async function creditPlayer(pl, coins, label, dep) { /* dep — это пополнение: его нужно отыграть перед выводом */
+async function creditPlayer(pl, coins, label, dep, wager) { /* dep — это пополнение, wager — бонус: и то, и другое нужно отыграть перед выводом */
   const st = game.normalize(pl.state || game.defaultState());
   st.b = (+st.b || 0) + coins;
-  if (dep) st.wg = (+st.wg || 0) + coins;
+  if (dep || wager) st.wg = (+st.wg || 0) + coins;
   st.h = [((label || '💎 Пополнение') + ' · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
   pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
   await flush();
-  if (dep) BOT.notifyDeposit(pl.id, coins);
+  if (dep) { BOT.notifyDeposit(pl.id, coins); REF.onDeposit(pl.id, coins).catch(e => console.error('ref income', e.message)); }
 }
 
 /* ---------- вывод: заявки, которые владелец оплачивает сам (ключей кошелька на сервере нет) ---------- */
@@ -208,7 +210,8 @@ async function tgNotify(text, html) { if (!BOT_TOKEN) return; for (const id of A
 async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r = await fetch('https://api.telegram.org/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text }), signal: AbortSignal.timeout(8000) }); return r.ok; } catch (e) { return false; } }
 const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify, onBot: u => BOT.update(u) });
 const SUP = require('./support')({ getB: () => B, now });
-const BOT = require('./bot')({ SUP, BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode });
+const BOT = require('./bot')({ SUP, BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode, refStart: (a, b) => REF.bind(a, b, 'start') });
+const REF = require('./referrals')({ getB: () => B, BOT_TOKEN, fmtG, creditPlayer: (...a) => creditPlayer(...a), audit: (...a) => audit(...a), send, authUser, limited, ensurePlayer, testmode, game, picOf: id => picOf(id) });
 const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
 const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
 /* курсы для показа баланса в другой валюте (только отображение, на ставки не влияет) */
@@ -278,6 +281,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { gramUsd: gram, usdRub: rub, starUsd: PAY.STARS_USD });
     }
 
+    if (p.startsWith('/api/ref') || p.startsWith('/api/nick')) { if (await REF.handle(req, res, p, ip)) return; }
     /* ----- игрок ----- */
     if (p === '/api/state' || p === '/api/rev') {
       if (limited(ip, 240)) return send(res, 429, { error: 'rate' });
@@ -360,6 +364,8 @@ const server = http.createServer(async (req, res) => {
       const code = String(body.code || '').trim().toUpperCase();
       if (!/^[A-Z0-9_-]{3,32}$/.test(code)) return send(res, 400, { error: 'Промокод не найден' });
       const row = (await B.batch([['SELECT * FROM promo_codes WHERE code=?', [code]]]))[0].rows[0];
+      const refId = !row && REF.idOfCode(code); /* личный промокод друга */
+      if (refId) { const r = await REF.bind(pl.id, refId, 'code'); if (r.error) return send(res, 400, { error: r.error }); audit(pl.id, 'ref-bind', refId); return send(res, 200, { ok: true, ref: true, state: game.pub(pl.state) }); }
       if (!row || !row.active) return send(res, 400, { error: 'Промокод не найден' });
       if (row.expires && row.expires < now()) return send(res, 400, { error: 'Срок действия промокода истёк' });
       const ins = (await B.batch([['INSERT OR IGNORE INTO promo_uses(code,player,ts) VALUES(?,?,?)', [code, pl.id, now()]]]))[0];
@@ -651,6 +657,7 @@ const cfgPublic = () => cfgPub;
 async function main() {
   B = await store.open({ DATA_DIR, TURSO_URL: process.env.TURSO_URL, TURSO_TOKEN: process.env.TURSO_TOKEN });
   await loadCfg();
+  await REF.init();
   try { /* платежи старше первого запуска не трогаем */
     const c = (await B.batch([["SELECT value FROM config WHERE key='dep.since'", []]]))[0].rows[0];
     if (c) depSince = +JSON.parse(c.value); else { depSince = now() - 120000; await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('dep.since',?,?)", [JSON.stringify(depSince), now()]]]); }

@@ -104,6 +104,7 @@ module.exports = function makeBot(ctx) {
       if (id) return say(chat, (await answer(id, text)) ? '✅ Отправлено.' : 'Не доставлено: игрок мог заблокировать бота.');
     }
     const w = waiting.get(chat); waiting.delete(chat);
+    if (/^\/start r\d{1,20}$/.test(text) && ctx.refStart) { try { await ctx.refStart(String(msg.from.id), text.slice(8)); } catch (e) { console.error('ref', e.message); } }
     if (/^\/(start|menu)\b/.test(text)) return welcome(chat);
     if (/^\/pay\b/.test(text)) return payMenu(chat);
     if (!w || Date.now() - w.t > WAIT) return say(chat, 'Нажми /start, чтобы открыть меню.');
