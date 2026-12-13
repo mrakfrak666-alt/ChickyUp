@@ -206,8 +206,10 @@ async function rubPerUsd() {
 }
 let BC = null; /* рассылка: идёт в фоне */
 async function runBroadcast(text, admin) {
-  const ids = (await B.batch([['SELECT id FROM players WHERE banned=0', []]]))[0].rows.map(r => r.id);
-  BC = { total: ids.length, sent: 0, fail: 0, done: false, started: now() };
+  BC = { total: 0, sent: 0, fail: 0, done: false, started: now() }; /* сразу, чтобы админка показала ход и повторное нажатие не запустило вторую */
+  /* игроки + все, кто писал боту; заблокированные не получают */
+  const ids = (await B.batch([['SELECT id FROM players WHERE banned=0 UNION SELECT id FROM bot_users WHERE id NOT IN (SELECT id FROM players)', []]]))[0].rows.map(r => r.id);
+  BC.total = ids.length;
   for (const id of ids) { if (await tgSend(id, text)) BC.sent++; else BC.fail++; await new Promise(r => setTimeout(r, 60)); }
   BC.done = true; audit(admin, 'broadcast', 'all', { sent: BC.sent, fail: BC.fail, text: text.slice(0, 200) });
 }

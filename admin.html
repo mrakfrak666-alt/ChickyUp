@@ -85,7 +85,7 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
 <div id="app" style="display:none">
  <header>
   <div class="hd"><div class="logo">🐥</div><h1>ChickyUp<small>админка</small></h1><button class="ib" title="Обновить" onclick="refresh()">↻</button><button class="ib" title="Выйти" onclick="logout()">🚪</button></div>
-  <nav class="tabs"><button data-t="ov" class="on">📊 Обзор</button><button data-t="pl">👥 Игроки</button><button data-t="wd">💸 Выводы <span id="wdc" class="cnt" style="display:none"></span></button><button data-t="dep">💎 Пополнения <span id="depc" class="cnt" style="display:none"></span></button><button data-t="gm">🎮 Игры</button><button data-t="bc">📣 Рассылка</button><button data-t="more">⚙️ Ещё</button></nav>
+  <nav class="tabs"><button data-t="ov" class="on">📊 Обзор</button><button data-t="pl">👥 Игроки</button><button data-t="wd">💸 Выводы <span id="wdc" class="cnt" style="display:none"></span></button><button data-t="dep">💎 Пополнения <span id="depc" class="cnt" style="display:none"></span></button><button data-t="gm">🎮 Игры</button><button data-t="bc">📣 Глобал сообщение</button><button data-t="more">⚙️ Ещё</button></nav>
  </header>
  <main class="wrap">
   <section id="t-ov">
@@ -131,11 +131,11 @@ details{background:var(--bg);border:1px solid var(--line);border-radius:11px;pad
    <h2>Топ по обороту</h2><div id="top" class="list"></div>
   </section>
   <section id="t-bc" style="display:none">
-   <h2>Рассылка через бота</h2>
+   <h2>Глобал сообщение</h2>
    <div class="card">
     <div class="hint" style="margin-bottom:8px">Сообщение придёт всем незаблокированным игрокам, которые запускали бота. Отправка идёт в фоне, примерно 15 сообщений в секунду.</div>
     <textarea id="bct" rows="5" maxlength="3500" placeholder="Текст сообщения…"></textarea>
-    <div class="row" style="margin-top:6px;justify-content:space-between"><span id="bcn" class="hint">0 / 3500</span><button class="btn" onclick="sendBc()">Разослать</button></div>
+    <div class="row" style="margin-top:6px;justify-content:space-between"><span id="bcn" class="hint">0 / 3500</span><button class="btn" onclick="sendBc()">Отправить</button></div>
     <div id="bcs" style="margin-top:8px"></div>
    </div>
   </section>

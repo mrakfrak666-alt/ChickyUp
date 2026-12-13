@@ -11,7 +11,8 @@ module.exports = function makePay(ctx) {
   const XR_TOKEN = E.XROCKET_TOKEN || '', XR_SECRET = E.XROCKET_WEBHOOK_SECRET || '';
   const WP_KEY = E.WALLETPAY_KEY || '';
   const PUBLIC_URL = (E.PUBLIC_URL || E.RENDER_EXTERNAL_URL || '').replace(/\/+$/, '');
-  const STARS_ON = E.PAY_STARS === '1' && !!BOT_TOKEN && !!PUBLIC_URL;
+  const HOOK_ON = !!BOT_TOKEN && !!PUBLIC_URL; /* вебхук бота: /start (для глобального сообщения) и оплата звёздами */
+  const STARS_ON = E.PAY_STARS === '1' && HOOK_ON;
   const GRAM_PER_TON = ctx.GRAM_PER_TON || 1;
   const MIN_C = Math.round((+E.PAY_MIN_GRAM || 1) * 100), MAX_C = Math.round((+E.PAY_MAX_GRAM || 100000) * 100);
   const TTL = Math.max(1, +E.PAY_TTL_MIN || 5) * 60; /* сколько секунд живёт неоплаченный счёт */
@@ -174,11 +175,14 @@ module.exports = function makePay(ctx) {
     return ctx.send(res, 200, { ok: true });
   }
   async function hookTelegram(req, res, raw) {
-    if (!STARS_ON) return ctx.send(res, 404, { error: 'off' });
+    if (!HOOK_ON) return ctx.send(res, 404, { error: 'off' });
     if (!eq(hdr(req, 'x-telegram-bot-api-secret-token'), TG_SECRET)) return ctx.send(res, 401, { error: 'sig' });
     const u = JSON.parse(raw || '{}'), B = getB();
     const get = async id => (await B.batch([['SELECT * FROM pay_invoices WHERE id=?', [String(id || '')]]]))[0].rows[0];
-    if (u.pre_checkout_query) {
+    const msg = u.message;
+    if (msg && msg.chat && msg.chat.type === 'private') await B.batch([['INSERT OR IGNORE INTO bot_users(id,created) VALUES(?,?)', [String(msg.chat.id), now()]]]);
+    if (!STARS_ON) { /* без звёзд платёжные события не обрабатываем */ }
+    else if (u.pre_checkout_query) {
       const q = u.pre_checkout_query, row = await get(q.invoice_payload);
       const good = row && row.provider === 'stars' && row.status === 'pending' && q.currency === 'XTR' && q.total_amount === row.amt && String(q.from && q.from.id) === String(row.player);
       await jpost(TG_API + '/bot' + BOT_TOKEN + '/answerPreCheckoutQuery', {}, good ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'Счёт не найден или устарел' });
@@ -243,13 +247,24 @@ module.exports = function makePay(ctx) {
     polling = false;
   }
 
+  const tgApi = (method, body) => jpost(TG_API + '/bot' + BOT_TOKEN + '/' + method, {}, body);
+  async function setHook() {
+    if (!HOOK_ON) return console.log('Вебхук бота не ставится: нужны BOT_TOKEN и PUBLIC_URL');
+    if (!STARS_ON) { /* чужой вебхук (например, конструктора ботов) не затираем */
+      const cur = ((await tgApi('getWebhookInfo', {})).json || {}).result;
+      if (!cur) throw new Error('getWebhookInfo не ответил');
+      if (cur.url && !cur.url.startsWith(PUBLIC_URL + '/pay/tg/')) return console.log('Вебхук бота занят другим сервисом, /start не записывается');
+    }
+    const r = await tgApi('setWebhook', { url: PUBLIC_URL + '/pay/tg/' + SECRET, allowed_updates: ['pre_checkout_query', 'message'], secret_token: TG_SECRET });
+    console.log('Вебхук бота:', r.json && r.json.ok ? 'ok' : JSON.stringify(r.json));
+  }
+
   function start() {
+    setHook().catch(e => console.error('Вебхук бота:', e.message));
+    if (E.PAY_STARS === '1' && !STARS_ON) console.log('Звёзды выключены: нужны BOT_TOKEN и PUBLIC_URL');
     if (!enabled().length) return;
     console.log('Пополнение: включено — ' + enabled().map(k => PROV[k].name).join(', ') + (PUBLIC_URL ? '' : ' (PUBLIC_URL не задан: вебхуки покажут шаблон адреса)'));
     setInterval(poll, +E.PAY_POLL_MS || 45000).unref();
-    if (STARS_ON) jpost(TG_API + '/bot' + BOT_TOKEN + '/setWebhook', {}, { url: PUBLIC_URL + '/pay/tg/' + SECRET, allowed_updates: ['pre_checkout_query', 'message'], secret_token: TG_SECRET })
-      .then(r => console.log('Stars webhook:', r.json && r.json.ok ? 'ok' : JSON.stringify(r.json))).catch(e => console.error('Stars webhook:', e.message));
-    else if (E.PAY_STARS === '1') console.log('Звёзды выключены: нужны BOT_TOKEN и PUBLIC_URL');
   }
 
   async function adminInfo() {
