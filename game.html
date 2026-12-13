@@ -2751,6 +2751,22 @@ var st=document.createElement('style');st.textContent=`
 .zq-etm{font-size:44px;font-weight:900;letter-spacing:1px;margin:14px 0 2px;font-variant-numeric:tabular-nums}
 .zq-ebig{font-size:40px;font-weight:900;margin:12px 0 4px}.zq-enote{font-size:13px;color:var(--mut);font-weight:600}
 .zq-emsg{min-height:18px;margin-top:10px;font-size:13px;font-weight:700;text-align:center}
+
+.zq-rh{position:relative;overflow:hidden;display:flex;align-items:center;gap:6px;margin:4px 0 14px;padding:18px 16px;border-radius:26px;background:radial-gradient(120% 100% at 100% 0,#ff5d9c 0,transparent 55%),linear-gradient(150deg,#8a2bd9,#2a1866 75%);box-shadow:0 14px 34px -14px rgba(226,38,109,.8),inset 0 1px 0 rgba(255,255,255,.25)}
+.zq-rh svg.zq-art{flex:none;width:118px;height:98px;order:2;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}
+.zq-rh>div{flex:1}.zq-rht{font-size:24px;font-weight:900;line-height:1.1}.zq-rhs{margin-top:6px;font-size:14px;font-weight:700;color:#f3dcff}.zq-rhs b{color:#ffd23d;font-size:16px}
+.zq-step{display:flex;align-items:flex-start;margin:18px 4px 4px}.zq-step>div{display:flex;flex-direction:column;align-items:center;gap:6px;width:70px}
+.zq-step i{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:16px;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.15);color:var(--mut)}
+.zq-step span{font-size:12px;font-weight:800;color:var(--mut)}
+.zq-step .c i{background:linear-gradient(135deg,#5b6cff,#8b5cf6);border-color:#b9a8ff;color:#fff;box-shadow:0 0 0 5px rgba(123,97,255,.22)}.zq-step .c span{color:#fff}
+.zq-step .d i{background:#33d98a;border-color:#7dffc0;color:#05301b}.zq-step .d span{color:#9ff0c8}
+.zq-step em{flex:1;height:3px;margin-top:18px;border-radius:2px;background:rgba(255,255,255,.12)}
+.zq-etm{background:linear-gradient(180deg,#fff,#a9b4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.zq-ebig{background:linear-gradient(180deg,#ffe27a,#ffab2e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.zq-esg.zq-cur .zq-ebig,.zq-esg .zq-ebig{filter:drop-shadow(0 4px 14px rgba(255,171,46,.35))}
+.zq-est b{background:linear-gradient(180deg,#fff,#b9a8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.zq-esg{opacity:.6}
+#rfg:not([disabled]){background:linear-gradient(135deg,#33d98a,#14b86a)!important;border-color:#7dffc0!important;color:#05301b!important;box-shadow:0 8px 22px -6px rgba(51,217,138,.7);animation:zqp 1.4s ease-in-out infinite}
 `;document.head.appendChild(st);
 var TGI='<svg viewBox="0 0 24 24" fill="#fff"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.9.8.9.5 0 .7-.2 1-.5l2.3-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8L23 5.6c.3-1.4-.5-2-1.5-1.4zM8.6 14.1l9.6-6c.5-.3.9-.1.5.2l-8.2 7.4-.3 3.4z"/></svg>';
 function view(id,html){var v=document.createElement('section');v.className='view zq-ex';v.id=id;v.setAttribute('data-noi18n','');v.innerHTML='<button class="back" onclick="tab(\'set\')">← '+T('Назад','Назад','Back')+'</button>'+html;document.querySelector('main').appendChild(v);return v}
@@ -2773,7 +2789,7 @@ var R=null;
 function when(ts){var d=new Date(ts);return d.toLocaleDateString(LG==='en'?'en-GB':LG==='uk'?'uk-UA':'ru-RU',{day:'numeric',month:'short'})}
 function drawRef(){var b=document.getElementById('refb');if(!R){b.innerHTML='<div class="zq-ec" style="text-align:center;color:var(--mut)">⏳</div>';return}
  var can=R.pending>=R.min;
- b.innerHTML='<h2>'+T('Пригласить друзей','Запросити друзів','Invite friends')+'</h2>'+
+ b.innerHTML='<div class="zq-rh">'+ART('ref')+'<div><div class="zq-rht">'+T('Приглашай друзей','Запрошуй друзів','Invite friends')+'</div><div class="zq-rhs">'+T('и получай','і отримуй','and get')+' <b>'+R.pct+'%</b> '+T('с каждого их пополнения','з кожного їхнього поповнення','of every top-up they make')+'</div></div></div>'+
  '<div class="zq-ec zq-pink"><div class="zq-er"><div><div class="zq-el">'+T('Моя ссылка','Моє посилання','My link')+'</div><div class="zq-ev">'+esc(R.link.replace('https://',''))+'</div></div><button type="button" class="zq-ebc" id="rfl">'+CPI+T('Копировать','Копіювати','Copy')+'</button></div>'+
  '<div class="zq-ehr"></div><div class="zq-er"><div><div class="zq-el">'+T('Промокод','Промокод','Promo code')+'</div><div class="zq-ev big">'+esc(R.code||'—')+'</div></div><button type="button" class="zq-ebc" id="rfc">'+CPI+T('Копировать','Копіювати','Copy')+'</button></div>'+
  '<button type="button" class="zq-ebm" id="rfi"><span style="display:inline-block;width:22px;vertical-align:-5px;margin-right:8px">'+TGI+'</span>'+T('Пригласить','Запросити','Invite')+'</button></div>'+
@@ -2787,8 +2803,8 @@ function drawRef(){var b=document.getElementById('refb');if(!R){b.innerHTML='<di
  var l2=document.getElementById('rfl2');if(l2)l2.onclick=function(){copy(L,this)};
  document.getElementById('rfi').onclick=function(){var tx=T('Залетай в ChickyUp 🐥 — кейсы с NFT-подарками, ракета и PvP. Мой промокод: ','Залітай у ChickyUp 🐥 — кейси з NFT-подарунками, ракета і PvP. Мій промокод: ','Join ChickyUp 🐥 — NFT gift cases, rocket and PvP. My promo code: ')+R.code,u='https://t.me/share/url?url='+encodeURIComponent(L)+'&text='+encodeURIComponent(tx);
   if(tg&&tg.openTelegramLink)tg.openTelegramLink(u);else window.open(u,'_blank')};
- var g=document.getElementById('rfg');if(can)g.onclick=function(){g.disabled=true;api('/api/ref/claim',1).then(function(j){if(j.error){g.disabled=false;msg(document.getElementById('rfm'),j.error);return}try{FANUP_SERVER.apply(j.state)}catch(e){}R=j;drawRef();msg(document.getElementById('rfm'),'🎉 +'+G(j.coins),1);try{toast('👥 +'+G(j.coins))}catch(e){}}).catch(function(e){g.disabled=false;msg(document.getElementById('rfm'),e.message)})}}
-function loadRef(){drawRef();api('/api/ref').then(function(j){R=j;drawRef()}).catch(function(e){document.getElementById('refb').innerHTML='<div class="zq-ec" style="text-align:center">'+esc(e.message)+'</div>'})}
+ var g=document.getElementById('rfg');if(can)g.onclick=function(){g.disabled=true;api('/api/ref/claim',1).then(function(j){if(j.error){g.disabled=false;msg(document.getElementById('rfm'),j.error);return}try{FANUP_SERVER.apply(j.state)}catch(e){}R=j;ST.r=j;upd();drawRef();msg(document.getElementById('rfm'),'🎉 +'+G(j.coins),1);try{toast('👥 +'+G(j.coins))}catch(e){}}).catch(function(e){g.disabled=false;msg(document.getElementById('rfm'),e.message)})}}
+function loadRef(){drawRef();api('/api/ref').then(function(j){R=j;ST.r=j;upd();drawRef()}).catch(function(e){document.getElementById('refb').innerHTML='<div class="zq-ec" style="text-align:center">'+esc(e.message)+'</div>'})}
 /* ---------- бот в нике ---------- */
 var N=null,skew=0,tick=null;
 function hms(ms){ms=Math.max(0,ms);var s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60);s%=60;return (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s}
@@ -2800,7 +2816,7 @@ function drawNick(){var b=document.getElementById('nickb');if(!N){b.innerHTML='<
  '<div class="zq-erw">'+T('до ','до ','up to ')+G(N.prem)+T(' в день',' на день',' a day')+'</div>'+
  '<div class="zq-enote" style="margin-top:12px">'+T('Награда в день зависит от аккаунта Telegram','Нагорода на день залежить від акаунта Telegram','The daily reward depends on your Telegram account')+'</div>'+
  '<div class="zq-etr"><div class="'+(N.premium?'':'zq-on')+'"><b>'+fmt(N.base)+'</b><span>'+T('Обычный','Звичайний','Regular')+'</span></div><div class="'+(N.premium?'zq-on':'')+'"><b>'+fmt(N.prem)+'</b><span>⭐ Telegram Premium</span></div></div></div>'+
- '<div class="zq-eh">'+T('Этапы','Етапи','Stages')+'</div>'+
+ '<div class="zq-step">'+[1,2,3].map(function(k){return '<div class="'+(s>k?'d':s===k?'c':'')+'"><i>'+(s>k?'✓':k)+'</i><span>'+[T('Ник','Нік','Name'),T('24 часа','24 години','24 hours'),T('Награда','Нагорода','Reward')][k-1]+'</span></div>'}).join('<em class="'+'"></em>')+'</div>'+'<div class="zq-eh">'+T('Этапы','Етапи','Stages')+'</div>'+
  '<div class="'+cls(1)+'"><div class="zq-er"><div class="zq-esi">🪪</div><div><div class="zq-esn">'+T('Добавьте ','Додайте ','Add ')+esc(N.tag)+T(' в имя и описание',' в ім\'я та опис',' to your name and bio')+'</div><div class="zq-ess">'+T('Этап 1 · ','Етап 1 · ','Stage 1 · ')+lab(1)+'</div></div></div>'+
  '<div class="zq-ecp"><button type="button" id="nkn"><small>'+T('В имя или фамилию','В ім\'я або прізвище','To first or last name')+'</small><b>'+esc(N.tag)+'</b></button><button type="button" id="nkb"><small>'+T('В описание (био)','В опис (біо)','To bio')+'</small><b>'+esc(T(N.bio,'під захистом '+N.tag,'protected by '+N.tag))+'</b></button></div>'+
  (s===1?'<button type="button" class="zq-ebm" id="nkc">'+T('Готово','Готово','Done')+'</button><div class="zq-emsg" id="nkm"></div><div class="zq-enote" style="margin-top:6px">'+T('Нажми, чтобы скопировать, и вставь в Telegram: Настройки → Изменить профиль. Описание должно быть видно всем. Бот проверяет профиль сам.','Натисни, щоб скопіювати, і встав у Telegram: Налаштування → Змінити профіль. Опис має бути видимий усім. Бот перевіряє профіль сам.','Tap to copy and paste in Telegram: Settings → Edit profile. Your bio must be visible to everyone. The bot checks your profile itself.')+'</div>':'')+'</div>'+
@@ -2819,11 +2835,61 @@ function drawNick(){var b=document.getElementById('nickb');if(!N){b.innerHTML='<
 function act(path,btn){btn.disabled=true;var o=btn.innerHTML;btn.innerHTML='⏳';api(path,1).then(function(j){if(j.info)setN(j.info);if(j.state)try{FANUP_SERVER.apply(j.state)}catch(e){}drawNick();var m=document.getElementById('nkm');
   if(j.error)msg(m,j.error);else if(j.coins){msg(m,'🎉 +'+G(j.coins),1);try{toast('✈️ +'+G(j.coins))}catch(e){}}else msg(m,'✅ '+T('Принято','Прийнято','Accepted'),1)})
  .catch(function(e){btn.disabled=false;btn.innerHTML=o;msg(document.getElementById('nkm'),e.message)})}
-function setN(j){N=j;skew=j.now-Date.now()}
+function setN(j){N=j;ST.n=j;skew=j.now-Date.now();try{upd()}catch(e){}}
 function loadNick(){drawNick();api('/api/nick').then(function(j){setN(j);drawNick()}).catch(function(e){document.getElementById('nickb').innerHTML='<div class="zq-ec" style="text-align:center">'+esc(e.message)+'</div>'})}
 setInterval(function(){if(!N||!VN.classList.contains('on'))return;var t=document.getElementById('nkt'),w=document.getElementById('nkw');
  if(N.stage===2){if(t)t.textContent=hms(N.readyAt-now());var k=document.getElementById('nkk');if(now()>=N.readyAt&&k&&k.disabled)drawNick()}
  if(N.stage===3&&w){if(now()>N.until)loadNick();else w.textContent=T('Успей забрать: ','Встигни забрати: ','Claim within: ')+hms(N.until-now())}},1000);
+/* ---------- яркие карточки «Заработать»: главная, профиль, настройки ---------- */
+var ART_REF0='<svg class="zq-art" viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="zqg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8ab8"/><stop offset="1" stop-color="#e2266d"/></linearGradient><linearGradient id="zqg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient><linearGradient id="zqg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fe8ff"/><stop offset="1" stop-color="#3d8bff"/></linearGradient></defs>'+
+ '<circle cx="34" cy="38" r="15" fill="url(#zqg3)"/><path d="M12 82a22 20 0 0 1 44 0z" fill="url(#zqg3)"/><circle cx="86" cy="38" r="15" fill="url(#zqg1)"/><path d="M64 82a22 20 0 0 1 44 0z" fill="url(#zqg1)"/>'+
+ '<g class="zq-bob"><rect x="44" y="52" width="32" height="28" rx="5" fill="url(#zqg2)"/><rect x="41" y="46" width="38" height="10" rx="4" fill="#ffd23d"/><rect x="57" y="46" width="6" height="34" fill="#e2266d"/><path d="M60 46c-6-10-16-8-12-2 3 3 12 2 12 2zm0 0c6-10 16-8 12-2-3 3-12 2-12 2z" fill="#e2266d"/></g>'+
+ '<path class="zq-tw" d="M104 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/><path class="zq-tw" style="animation-delay:.8s" d="M14 8l1.5 3.5 3.5 1.5-3.5 1.5L14 18l-1.5-3.5L9 13l3.5-1.5z" fill="#fff"/></svg>';
+var ART_NICK0='<svg class="zq-art" viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="zqg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fd0ff"/><stop offset="1" stop-color="#1a7fe0"/></linearGradient><linearGradient id="zqg5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#ffab2e"/></linearGradient></defs>'+
+ '<circle cx="56" cy="52" r="38" fill="url(#zqg4)"/><circle cx="56" cy="52" r="38" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>'+
+ '<g class="zq-fly"><path d="M30 50l46-18c2-.8 3.6.5 3 3L71 74c-.5 2-1.8 2.5-3.4 1.6l-10-7.4-4.8 4.6c-.6.6-1 1-2 1l.7-10L69 46c.8-.7-.2-1.1-1.2-.4L45.6 59.6 36 56.6c-2-.6-2.1-2 .4-3z" fill="#fff"/></g>'+
+ '<g class="zq-bob"><circle cx="94" cy="26" r="17" fill="url(#zqg5)" stroke="#fff" stroke-width="3"/><text x="94" y="33" text-anchor="middle" font-size="21" font-weight="900" fill="#7a3d00" font-family="system-ui">@</text></g>'+
+ '<path class="zq-tw" d="M14 80l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/></svg>';
+var ARTN=0;function uniq(x){var k='z'+(++ARTN);return x.replace(/zqg(\d)/g,'zqg$1'+k)}
+function ART(w){return uniq(w==='ref'?ART_REF0:ART_NICK0)}
+var sst=document.createElement('style');sst.textContent=`
+.zq-strip{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px}
+.zq-card{position:relative;overflow:hidden;border-radius:24px;padding:12px 12px 13px;min-height:176px;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;isolation:isolate;box-shadow:0 12px 30px -12px var(--sh),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .15s}
+.zq-card:active{transform:scale(.97)}
+.zq-card.r{--sh:rgba(226,38,109,.8);background:radial-gradient(120% 90% at 100% 0,#ff5d9c 0,transparent 55%),linear-gradient(155deg,#8a2bd9,#3a1d7a 70%)}
+.zq-card.n{--sh:rgba(26,127,224,.8);background:radial-gradient(120% 90% at 100% 0,#37c3ff 0,transparent 55%),linear-gradient(155deg,#2367e8,#18276e 70%)}
+.zq-card:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.22) 45%,transparent 60%);transform:translateX(-120%);animation:zqsh 4.5s ease-in-out infinite;z-index:-1}
+.zq-card.n:before{animation-delay:2.2s}@keyframes zqsh{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.zq-card svg.zq-art{position:absolute;top:10px;right:-2px;width:92px;height:76px;opacity:.95;z-index:-1;filter:drop-shadow(0 8px 12px rgba(0,0,0,.35))}
+.zq-tag{position:absolute;top:11px;left:11px;font-size:10px;font-weight:900;letter-spacing:.6px;padding:4px 8px;border-radius:9px;background:rgba(0,0,0,.28);backdrop-filter:blur(4px)}
+.zq-card b{font-size:16px;line-height:1.15;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.3)}
+.zq-card small{display:block;margin-top:4px;font-size:12px;font-weight:700;opacity:.85}
+.zq-live{display:inline-flex;align-items:center;gap:5px;margin-top:8px;align-self:flex-start;padding:6px 10px;border-radius:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);font-size:12px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zq-live.hot{background:#33d98a;border-color:#7dffc0;color:#05301b;animation:zqp 1.2s ease-in-out infinite}@keyframes zqp{50%{box-shadow:0 0 0 6px rgba(51,217,138,.25)}}
+.zq-dot{position:absolute;top:10px;right:10px;width:12px;height:12px;border-radius:50%;background:#ff3b5c;box-shadow:0 0 0 3px rgba(255,59,92,.3);display:none}.zq-card.hot .zq-dot{display:block}
+.zq-bob{animation:zqb 2.4s ease-in-out infinite}@keyframes zqb{50%{transform:translateY(-4px)}}
+.zq-fly{animation:zqf 3s ease-in-out infinite}@keyframes zqf{50%{transform:translate(3px,-3px)}}
+.zq-tw{transform-box:fill-box;transform-origin:center;animation:zqt 1.8s ease-in-out infinite}@keyframes zqt{50%{opacity:.2;transform:scale(.5)}}
+@media (prefers-reduced-motion:reduce){.zq-card:before,.zq-bob,.zq-fly,.zq-tw,.zq-live.hot{animation:none}}
+`;document.head.appendChild(sst);
+function strip(){var d=document.createElement('div');d.className='zq-strip';d.setAttribute('data-noi18n','');
+ d.innerHTML='<div class="zq-card r" data-w="ref"><span class="zq-tag">👥 '+T('ДРУЗЬЯ','ДРУЗІ','FRIENDS')+'</span><span class="zq-dot"></span>'+ART('ref')+'<b>'+T('Пригласи друзей','Запроси друзів','Invite friends')+'</b><small>'+T('10% с их пополнений','10% з їхніх поповнень','10% of their top-ups')+'</small><span class="zq-live" data-l="ref">+10%</span></div>'+
+ '<div class="zq-card n" data-w="nick"><span class="zq-tag">🎁 '+T('КАЖДЫЙ ДЕНЬ','ЩОДНЯ','DAILY')+'</span><span class="zq-dot"></span>'+ART('nick')+'<b>'+T('Бот в нике','Бот у ніку','Bot in name')+'</b><small>@'+(window.__BOTN||'ChickUp_Bot')+'</small><span class="zq-live" data-l="nick">⏳</span></div>';
+ d.onclick=function(e){var c=e.target.closest('.zq-card');if(c)open(c.dataset.w)};upd(d);return d}
+var ST={r:null,n:null};
+function upd(root){(root?[root]:document.querySelectorAll('.zq-strip')).forEach(function(d){
+ var r=d.querySelector('[data-l="ref"]'),n=d.querySelector('[data-l="nick"]'),cr=d.querySelector('.zq-card.r'),cn=d.querySelector('.zq-card.n');
+ if(ST.r){var rh=ST.r.pending>=ST.r.min;r.textContent=rh?T('Забрать ','Забрати ','Claim ')+G(ST.r.pending):ST.r.friends?ST.r.friends+' '+T('др.','др.','fr.')+' · +'+ST.r.pct+'%':'+'+ST.r.pct+'%';r.classList.toggle('hot',rh);cr.classList.toggle('hot',rh)}
+ if(ST.n){var s=ST.n.stage,t=now(),nh=s===3||(s===2&&t>=ST.n.readyAt),txt;
+  if(s===3)txt=T('Забрать','Забрати','Claim')+' '+fmt(ST.n.reward);else if(s===2)txt=t>=ST.n.readyAt?T('Проверить','Перевірити','Check'):hms(ST.n.readyAt-t);else txt=T('до ','до ','up to ')+fmt(ST.n.prem)+T('/день','/день','/day');
+  n.textContent=txt;n.classList.toggle('hot',nh);cn.classList.toggle('hot',nh)}else n.textContent=T('до 0,15/день','до 0,15/день','up to 0.15/day')})}
+function poll(){if(!window.FANUP_SERVER||!FANUP_SERVER.ok)return;api('/api/ref').then(function(j){ST.r=j;upd()}).catch(function(){});api('/api/nick').then(function(j){setN(j);ST.n=j;upd()}).catch(function(){})}
+var gv=document.getElementById('v-games');if(gv){var gh=gv.querySelector('h2');gv.insertBefore(strip(),gh?gh.nextSibling:gv.firstChild)}
+if(set){var old=set.querySelector('.zq-ern');if(old)old.parentNode.replaceChild(strip(),old)}
+var pv=document.getElementById('v-prof');if(pv){var pm=function(){if(!pv.querySelector('.zq-strip')&&pv.children.length){var s=strip(),h=pv.querySelector('h2');if(h)h.parentNode.insertBefore(s,h.nextSibling);else pv.insertBefore(s,pv.firstChild)}};new MutationObserver(pm).observe(pv,{childList:true});pm()}
+setInterval(function(){upd()},1000);
+var pt=setInterval(function(){if(window.FANUP_SERVER&&FANUP_SERVER.ok){clearInterval(pt);poll();setInterval(poll,60000)}},700);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
 })();
 </script>
 </body></html>
