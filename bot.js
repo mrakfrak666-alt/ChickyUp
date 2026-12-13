@@ -114,6 +114,24 @@ module.exports = function makeBot(ctx) {
     return invoice(chat, msg.from, w.m, Math.round(n * 100));
   }
 
-  const start = () => { if (ctx.BOT_TOKEN) api('setMyCommands', { commands: [{ command: 'start', description: 'Меню' }, { command: 'pay', description: 'Пополнить' }] }); };
+  /* оформление бота: «Что умеет этот бот?», «О боте», команды и кнопка «Играть» у поля ввода. Язык игрока выбирает сам Telegram */
+  const LOOK = {
+    ru: { d: '❄️ ChickyUp — игра прямо в Telegram.\n\n🎁 Зимние кейсы с NFT-подарками\n🚀 Ракета, слоты, мины, дайсы\n⚔️ Битвы кейсов и PvP с другими игроками\n👥 Приглашай друзей и получай процент с их пополнений\n🔥 Бонус за каждый день подряд\n\nНажми «Старт», и утка встретит тебя в игре 🐥',
+      s: 'Кейсы с NFT-подарками, ракета, слоты и PvP. Открывай, рискуй, забирай 🎁', c: [['start', 'Меню'], ['pay', 'Пополнить']] },
+    uk: { d: '❄️ ChickyUp — гра прямо в Telegram.\n\n🎁 Зимові кейси з NFT-подарунками\n🚀 Ракета, слоти, міни, кубики\n⚔️ Битви кейсів і PvP з іншими гравцями\n👥 Запрошуй друзів і отримуй відсоток з їхніх поповнень\n🔥 Бонус за кожен день поспіль\n\nНатисни «Старт», і качка зустріне тебе в грі 🐥',
+      s: 'Кейси з NFT-подарунками, ракета, слоти і PvP. Відкривай, ризикуй, забирай 🎁', c: [['start', 'Меню'], ['pay', 'Поповнити']] },
+    en: { d: '❄️ ChickyUp — a game right inside Telegram.\n\n🎁 Winter cases with NFT gifts\n🚀 Rocket, slots, mines, dice\n⚔️ Case battles and PvP with other players\n👥 Invite friends and earn a share of their top-ups\n🔥 A bonus for every day in a row\n\nPress Start and the duck will meet you in the game 🐥',
+      s: 'NFT gift cases, rocket, slots and PvP. Open, risk, win 🎁', c: [['start', 'Menu'], ['pay', 'Top up']] },
+  };
+  async function look() {
+    for (const [lang, t] of Object.entries(LOOK)) {
+      const lc = lang === 'en' ? {} : { language_code: lang }; /* английский — для всех остальных языков */
+      await api('setMyDescription', Object.assign({ description: t.d }, lc));
+      await api('setMyShortDescription', Object.assign({ short_description: t.s }, lc));
+      await api('setMyCommands', Object.assign({ commands: t.c.map(([command, description]) => ({ command, description })) }, lc));
+    }
+    if (URL0) await api('setChatMenuButton', { menu_button: { type: 'web_app', text: '❄️ ChickyUp', web_app: { url: URL0 + '/' } } });
+  }
+  const start = () => { if (ctx.BOT_TOKEN) look().catch(e => console.error('bot look:', e.message)); };
   return { update, notifyDeposit, answer, start };
 };
