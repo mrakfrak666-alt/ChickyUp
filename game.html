@@ -1048,7 +1048,7 @@ function jTick(){if(RM){jPoll();return}if(J.ph!='b')return;J.t--;if(J.t>0&&Math.
 var UM=2,ub=false,ua=180;
 function upDraw(){var c=.85/UM,a=gin('upbet');$('upw').setAttribute('stroke-dasharray',(c*502.65)+' 502.65');$('upw').setAttribute('transform','rotate('+(90-c*180)+' 120 120)');$('upt').textContent=(c*100).toFixed(1)+'%';$('upx').textContent='Выигрыш: '+fmt(a*UM)+' Gram';document.querySelectorAll('.mb').forEach(function(b){b.classList.toggle('on',+b.dataset.m==UM)})}
 function upSel(m){if(ub)return;UM=m;upDraw()}
-function upGo(){var r=$('upr'),a=gin('upbet');if(ub)return;if(!(a>=10)){r.textContent='Минимальная ставка 0,1 Gram';return}if(a>S.b){r.textContent='Не хватает Gram';return}ub=true;S.b-=a;S.tb++;save();r.textContent='';var c=.85/UM,win=Math.random()<c,f=.05+.9*Math.random(),ang=win?180+(f-.5)*c*360:180+c*180+(360-c*360)*f;ua=Math.ceil(ua/360)*360+1440+ang;var g=$('upp');g.style.transition='transform 4s cubic-bezier(.1,.7,.1,1)';g.style.transform='rotate('+ua+'deg)';setTimeout(function(){if(win){var w=Math.floor(a*UM);S.b+=w;save();FXW('⬆️ Апгрейд',w,a,null,'⬆️');r.textContent='✅ Апгрейд удался! +'+fmt(w)+' Gram'}else r.textContent='❌ Не повезло, сумма сгорела';ub=false},4200)}
+function upGo(){var r=$('upr'),a=gin('upbet');if(ub)return;if(!(a>=10)){r.textContent='Минимальная ставка 0,1 Gram';return}if(a>S.b){r.textContent='Не хватает Gram';return}ub=true;S.b-=a;S.tb++;save();r.textContent='';var c=.85/UM,win=Math.random()<c,f=.05+.9*Math.random(),ang=win?180+(f-.5)*c*360:180+c*180+(360-c*360)*f;ua=Math.ceil(ua/360)*360+2520+ang;var g=$('upp');g.style.transition='transform 8s cubic-bezier(.18,.82,.06,1)';g.style.transform='rotate('+ua+'deg)';setTimeout(function(){if(win){var w=Math.floor(a*UM);S.b+=w;save();FXW('⬆️ Апгрейд',w,a,null,'⬆️');r.textContent='✅ Апгрейд удался! +'+fmt(w)+' Gram'}else r.textContent='❌ Не повезло, сумма сгорела';ub=false},8250)}
 upDraw();
 jNew();setInterval(jTick,1000);
 pvSettle();pvNew();setInterval(pvTick,1000);
@@ -1254,7 +1254,7 @@ window.__upGo=window.upGo=function(SR){if(ub)return;if(SR&&SR.win===undefined)SR
  if(sk)ang=180+(Math.random()-.5)*pw*1.5;
  else if(win)ang=c>=UPS_MIN?180+sd*(pw+1.5+(hw-pw-3)*Math.random()):180+(f-.5)*c*360;
  else ang=180+hw+(360-c*360)*f;
- function spin(a,cb){ua=Math.ceil(ua/360)*360+1440+a;gg.style.transition='transform 4s cubic-bezier(.1,.7,.1,1)';gg.style.transform='rotate('+ua+'deg)';setTimeout(cb,4200)}
+ function spin(a,cb,t){t=t||8;ua=Math.ceil(ua/360)*360+(t>6?2520:1440)+a;gg.style.transition='transform '+t+'s cubic-bezier(.18,.82,.06,1)';gg.style.transform='rotate('+ua+'deg)';setTimeout(cb,t*1000+250)}
  function end(){if(SR&&window.__upC){window.__upC();window.__upC=null}V.classList.remove('streak');UST=false;if(!(US>=0&&G()[US]>0))US=-1;if(win){UD=-1;UDA=false}ub=false;upDraw()}
  function gl(k){return im(k,24)+' <b>'+NF[k][0]+'</b> ('+fmt(cv(k))+')'}
  function fin(){var p=SR?prize:payPu();
@@ -1268,7 +1268,7 @@ window.__upGo=window.upGo=function(SR){if(ub)return;if(SR&&SR.win===undefined)SR
   if(i>=cap){r.innerHTML='🔥 STREAK — максимум! '+(gdst?gl(chain[i]):'×'+Math.pow(2,i));setTimeout(fin,1400);return}
   r.innerHTML='🔥 STREAK! '+(gdst?'Сейчас: '+gl(chain[i])+'<br>Крутим 50% на '+gl(chain[i+1]):'×'+Math.pow(2,i)+' — крутим 50% на ×'+Math.pow(2,i+1));
   var g2=.05+.9*Math.random(),w=i<K;
-  setTimeout(function(){spin(w?180+(g2-.5)*180:270+180*g2,function(){if(w)round(i+1);else fin()})},1500)}
+  setTimeout(function(){spin(w?180+(g2-.5)*180:270+180*g2,function(){if(w)round(i+1);else fin()},5)},1500)}
  spin(ang,function(){
   if(!sk){fin();return}
   UST=true;V.classList.add('streak');$('ups').style.display=$('upsg').style.display='none';
