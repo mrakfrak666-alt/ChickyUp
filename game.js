@@ -64,7 +64,7 @@ function upgrade(st, b) {
   let sv, US = -1, UD = -1;
   if (coin) { sv = b.sv; if (!Number.isInteger(sv) || sv < 10) return { error: 'Минимальная ставка 0,1 Gram' }; if (sv > st.b) return { error: 'Не хватает Gram' }; }
   else { US = b.s; if (!isIdx(US) || !(st.g[US] > 0)) return { error: 'Выбери подарок из инвентаря' }; sv = cv(US); }
-  if (gdst) { UD = b.d; if (!isIdx(UD)) return { error: 'Выбери подарок для апгрейда' }; const dv = cv(UD); if (!(dv > sv && dv <= sv * 20)) return { error: 'Этот подарок не подходит по цене' }; }
+  if (gdst) { UD = b.d; if (!isIdx(UD)) return { error: 'Выбери подарок для апгрейда' }; const dv = cv(UD); if (!(.85 * sv / dv <= .75 && dv <= sv * 20)) return { error: 'Этот подарок не подходит по цене' }; }
   const c = gdst ? .85 * sv / cv(UD) : .85 / UM, rr = rnd(), win = rr < c, sk = win && c >= UPS_MIN && rr < UPS;
   const lbl = coin ? fmt(sv) + ' Gram' : NF[US][0], chain = [UD];
   if (gdst) { /* цепочка подарков: каждый следующий ~в 2 раза дороже */

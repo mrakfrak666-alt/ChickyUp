@@ -1199,8 +1199,8 @@ window.inv=function(){var e=$('invl'),g=G(),sn=S.sn||{},own='',lock='',cnt=0,tot
 var UPS=.02,UPV=.06,UPS_MAX=5,UPS_MIN=.1,UST=false,UMODE='cc',US=-1,UD=-1,UDA=false,TIP0=$('uptip').textContent;
 var TIPS={cc:TIP0,cg:'Введи сумму и выбери множитель — подберётся подарок с ближайшей ценой, или выбери подарок сам (до ×20). Шанс = 85% × сумма ÷ цена подарка. Повезёт — подарок в инвентаре, нет — Gram сгорят.',gc:'Выбери подарок из инвентаря и множитель. Повезёт — получишь Gram ×N от цены подарка, нет — подарок сгорит. Шанс = 85% ÷ множитель.',gg:'Выбери свой подарок и множитель — подберётся подарок с ближайшей ценой, или выбери его сам (до ×20 по цене). Шанс = 85% × цена твоего ÷ цена нового. Повезёт — новый подарок в инвентаре, нет — твой сгорит.'};
 function srcVal(){if(UMODE=='cc'||UMODE=='cg')return gin('upbet');return US>=0&&G()[US]>0?cv(US):0}
-function dstOk(){var sv=srcVal(),dv=UD>=0?cv(UD):0;return sv>0&&dv>sv&&dv<=sv*20}
-function nearGift(sv,n){var t=sv*n,best=-1,bd=1e18;NF.forEach(function(x,k){var v=cv(k);if(v>sv&&v<=sv*20){var d=Math.abs(v-t);if(d<bd){bd=d;best=k}}});return best}
+function dstOk(){var sv=srcVal(),dv=UD>=0?cv(UD):0;return sv>0&&dv>0&&.85*sv/dv<=.75&&dv<=sv*20}
+function nearGift(sv,n){var t=sv*n,best=-1,bd=1e18;NF.forEach(function(x,k){var v=cv(k);if(.85*sv/v<=.75&&v<=sv*20){var d=Math.abs(v-t);if(d<bd){bd=d;best=k}}});return best}
 window.upSel=function(m){if(ub)return;UM=m;if(UMODE=='cg'||UMODE=='gg')UDA=true;upDraw()};
 function slotGift(k,empty){return k>=0?im(k,52)+'<b>'+NF[k][0]+'</b><small>'+fmt(cv(k))+' Gram</small>':'<span class="pl">+</span><small>'+empty+'</small>'}
 function upUi(){var m=UMODE,q=function(x){return document.querySelector('#v-up '+x)};
@@ -1237,7 +1237,7 @@ window.upPick=function(side){if(ub)return;var m=UMODE,g=G();
   pkOpen('Твои подарки',ks.length?ks.map(function(k){return pRow(k,'s','×'+g[k])}).join(''):'<p class="tip">В инвентаре пусто. Открой кейс и положи подарок в инвентарь.</p>');return}
  if(m!='cg'&&m!='gg')return;var sv=srcVal();
  if(!sv){pkOpen('Подарок для апгрейда','<p class="tip">'+(m=='cg'?'Сначала введи сумму Gram.':'Сначала выбери свой подарок.')+'</p>');return}
- var ks2=NF.map(function(x,k){return k}).filter(function(k){var v=cv(k);return v>sv&&v<=sv*20}).sort(function(a,b){return cv(a)-cv(b)});
+ var ks2=NF.map(function(x,k){return k}).filter(function(k){var v=cv(k);return .85*sv/v<=.75&&v<=sv*20}).sort(function(a,b){return cv(a)-cv(b)});
  var mn=Math.min.apply(null,NF.map(function(x,k){return cv(k)}));
  pkOpen('Подарок для апгрейда',ks2.length?ks2.map(function(k){return pRow(k,'d',(85*sv/cv(k)).toFixed(1)+'%')}).join(''):'<p class="tip">'+(sv*20<mn?'Слишком мало: нужно от '+fmt(Math.ceil(mn/20))+' Gram.':'Нет подарков дороже этой цены.')+'</p>')};
 window.upSet=function(side,k){if(ub)return;if(side=='s')US=k;else{UD=k;UDA=false}pkClose();upDraw()};
