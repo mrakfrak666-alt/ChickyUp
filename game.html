@@ -1,5 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8">
+<html lang="ru"><head><meta charset="utf-8"><script>
+/* выбранная валюта: все суммы в игре показываются и ставятся в ней (внутри баланс всегда в Gram) */
+(function(){var C=window.__CUR={k:'gram',m:0,u:'Gram'};
+ window.__curM=function(k,R){if(!R||!(R.gramUsd>0))return 0;if(k==='usdt')return R.gramUsd;if(k==='stars')return R.starUsd>0?R.gramUsd/R.starUsd:0;if(k==='rub')return R.usdRub>0?R.gramUsd*R.usdRub:0;return 0};
+ C.f=function(v){var o=C.k==='stars'?{minimumFractionDigits:0,maximumFractionDigits:v>=100?0:v>=10?1:2}:{minimumFractionDigits:2,maximumFractionDigits:2};return v.toLocaleString('ru-RU',o)};
+ try{var k=localStorage.getItem('chickyup_cur'),R=JSON.parse(localStorage.getItem('chickyup_rates')||'null'),m=window.__curM(k,R);if(m>0&&(k==='usdt'||k==='stars'||k==='rub')){C.k=k;C.m=m;C.u={usdt:'USDT',stars:'Stars',rub:'₽'}[k]}}catch(e){}
+ window.BALD=function(){var v=Math.floor(S.b)/100;if(C.k==='gram')return v;v*=C.m;return C.k==='stars'?Math.floor(v):Math.floor(v*100)/100}})();
+</script>
 <title>ChickyUp</title>
 <link rel="icon" href="data:image/webp;base64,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">
 <meta name="claude:search" content="Развлекательная игра на виртуальный Gram в стиле игровых порталов: открытие кейсов с рулеткой, игра Ракета, задания и ежедневный бонус. Есть битва кейсов против ботов, гонка шариков и слоты. Тёмная тема. Реальных денег нет.">
@@ -635,7 +642,7 @@ nav button{font-size:11px;padding:8px 2px}nav button b{display:block;font-size:2
 </div>
 <div class="res" id="jres"></div>
 <div id="jl"></div>
-<div class="upb"><div class="upchips"><button onclick="$('jbet').value=1">1</button><button onclick="$('jbet').value=10">10</button><button onclick="$('jbet').value=100">100</button><button onclick="$('jbet').value=Math.floor(S.b)/100">Всё</button></div>
+<div class="upb"><div class="upchips"><button onclick="$('jbet').value=1">1</button><button onclick="$('jbet').value=10">10</button><button onclick="$('jbet').value=100">100</button><button onclick="$('jbet').value=BALD()">Всё</button></div>
 <input id="jbet" type="number" step="any" value="0.5" min="0.1" inputmode="decimal"></div>
 <button class="upgo" onclick="jBet()">⚔️ ПОСТАВИТЬ</button>
 <p class="tip">Все ставки складываются в общий банк. Рулетка выбирает одного победителя, и он забирает всё (комиссия 15%). Чем больше твоя ставка, тем больше шанс. Противники — боты.</p>
@@ -678,7 +685,7 @@ nav button{font-size:11px;padding:8px 2px}nav button b{display:block;font-size:2
 <div class="res upxx" id="uinfo" style="display:none"></div>
 <div class="upm"><button class="mb" data-m="1.5" onclick="upSel(1.5)">×1.5<small>56.7%</small></button><button class="mb" data-m="2" onclick="upSel(2)">×2<small>42.5%</small></button><button class="mb" data-m="3" onclick="upSel(3)">×3<small>28.3%</small></button><button class="mb" data-m="5" onclick="upSel(5)">×5<small>17%</small></button><button class="mb" data-m="10" onclick="upSel(10)">×10<small>8.5%</small></button><button class="mb" data-m="20" onclick="upSel(20)">×20<small>4.3%</small></button></div>
 <div class="upb">
-<div class="upchips"><button onclick="$('upbet').value=1;upDraw()">1</button><button onclick="$('upbet').value=10;upDraw()">10</button><button onclick="$('upbet').value=100;upDraw()">100</button><button onclick="$('upbet').value=Math.floor(S.b)/100;upDraw()">Всё</button></div>
+<div class="upchips"><button onclick="$('upbet').value=1;upDraw()">1</button><button onclick="$('upbet').value=10;upDraw()">10</button><button onclick="$('upbet').value=100;upDraw()">100</button><button onclick="$('upbet').value=BALD();upDraw()">Всё</button></div>
 <input id="upbet" type="number" step="any" value="1" min="0.1" inputmode="decimal" oninput="upDraw()">
 <div class="res upxx" id="upx"></div>
 </div>
@@ -728,7 +735,7 @@ var S={b:0,tc:0,tb:0,cd:{},bn:0};
 try{var l=localStorage.getItem('playup');if(l)S=Object.assign(S,JSON.parse(l))}catch(e){}
 function save(){try{localStorage.setItem('playup',JSON.stringify(S))}catch(e){}ui()}
 function $(i){return document.getElementById(i)}
-function fmt(n){return (Math.floor(n)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}function gin(id){return Math.round((parseFloat(String($(id).value).replace(',','.'))||0)*100)}
+function fmt(n){var C=window.__CUR;if(C.k!=='gram'&&C.m>0)return C.f(Math.floor(n)/100*C.m)+'\u200b';return (Math.floor(n)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}function gin(id){var v=parseFloat(String($(id).value).replace(',','.'))||0,C=window.__CUR;if(C.k!=='gram'&&C.m>0)return Math.floor(v/C.m*100+1e-6);return Math.round(v*100)}
 function ui(){$('bal').textContent=fmt(S.b);tasks();var w=86400000-(Date.now()-S.bn);$('bb').disabled=w>0;$('bt').textContent=w>0?'Следующий через '+Math.ceil(w/3600000)+' ч.':'Бонус доступен!'}
 function tab(t){if(t=='inv')inv();if(t=='rating')rate();document.querySelectorAll('.view').forEach(function(v){v.classList.remove('on')});$('v-'+t).classList.add('on');document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.t==t)})}
 function go(t){tab(t);document.querySelectorAll('nav button').forEach(function(b){b.classList.remove('on')})}
@@ -958,7 +965,7 @@ function ballOld(w){var a=$('arena'),b=$('ball'),W=a.clientWidth,H=a.clientHeigh
 function pvFin(){S.pend=null;var cC=window.__pvC;window.__pvC=null;if(cC)cC();else save();var w=P.w,t=P.tot,m=w=='ice'?'❄️ Победа Ice':'🔥 Победа Fire',win=0;$('ai').style.width=(w=='ice'?100:0)+'%';$('pci').textContent=w=='ice'?'100%':'0%';$('pcf').textContent=w=='ice'?'0%':'100%';var aw=$('aw');aw.innerHTML='<div>🏆 '+(w=='ice'?'Победа Ice':'Победа Fire')+'<br><small id="awt">Новый раунд через 4 с</small></div>';aw.style.display='flex';
 if(P.my){if(P.my==w){if(P.srv)win=P.win;else{win=Math.floor(P.bet/P[w]*t*.85);S.b+=win;save()}FXW('❄️🔥 Ice vs Fire',win,P.bet,null,'🔥');m+=' · +'+fmt(win)+' Gram'}else m+=' · ставка проиграна';var L=P.list.filter(function(x){return x.side==w}).sort(function(a,b){return b.amt-a.amt}).slice(0,5);$('pvmc').innerHTML='<h3>Победа '+(w=='ice'?'Ice ❄️':'Fire 🔥')+'!</h3><small>Раунд #'+RN+'</small><p><b>Выплаты</b></p>'+L.map(function(x){return '<div class="row'+(x.n=='Ты'?' me':'')+'"><span>'+x.n+'</span><b>+'+fmt(x.amt/P[w]*t*.85)+' Gram</b></div>'}).join('');$('pvm').style.display='flex';setTimeout(function(){$('pvm').style.display='none'},3500)}
 $('pres').textContent=m}
-function chip(v){$('pbet').value=v=='max'?Math.floor(S.b)/100:v}
+function chip(v){$('pbet').value=v=='max'?BALD():v}
 /* ===== Шарик Ice vs Fire: стоит в центре, вокруг крутится стрелка; где она остановится — туда он и летит ===== */
 var PVB=(function(){var a=$('arena'),c=$('cv'),ai=$('ai'),g=c.getContext('2d'),W=0,H=0,dpr=1,HZ=120,A=1.5,
  st={m:'idle',ang:0,bx:null,by:null,trail:[],flash:0,side:null},last=0;
@@ -1905,7 +1912,7 @@ function r2(v){return Math.round(v*100)/100}
  w.appendChild(h);w.appendChild(inp);w.appendChild(x);w.appendChild(d);
  function set(v){inp.value=r2(Math.max(.1,v));inp.dispatchEvent(new Event('input',{bubbles:true}));if(id=='rcbet'&&window.rcBet)rcBet(inp.value)}
  h.onclick=function(){set((parseFloat(String(inp.value).replace(',','.'))||0)/2)};
- d.onclick=function(){var v=(parseFloat(String(inp.value).replace(',','.'))||0)*2;set(Math.min(v||1,Math.floor(S.b)/100))}});
+ d.onclick=function(){var v=(parseFloat(String(inp.value).replace(',','.'))||0)*2;set(Math.min(v||1,BALD()))}});
 ['pbet','jbet'].forEach(function(id){var i=$(id);if(i&&+i.value<1)i.value=10});
 
 /* ракета: автовывод */
@@ -2389,10 +2396,10 @@ window.tab=function(t){if(!OPEN[t]){try{toast('🔒 Режим временно 
 </script>
 <style>#v-up .upchips button:nth-child(-n+3):before,#v-jp .upchips button:nth-child(-n+3):before,#v-pvp .upchips button:nth-child(-n+3):before{width:18px;height:18px;margin-right:6px;vertical-align:-4px;border-radius:0;box-shadow:none;animation:none;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%237cc8ff%22/%3E%3Cstop offset=%221%22 stop-color=%22%232f6bff%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2211%22 fill=%22url%28%23g%29%22/%3E%3Cpath d=%22M7 8.2h10L12 18z%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%221.8%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M12 8.2V18%22 stroke=%22%23fff%22 stroke-width=%221.8%22/%3E%3C/svg%3E") center/contain no-repeat}</style>
 <script>
-/* валюта баланса: нажатие на баланс в шапке. Ставки остаются в Gram, это только пересчёт для показа */
+/* валюта: нажатие на баланс в шапке. Выбранная валюта действует во всех играх (подмена fmt/gin в начале файла) */
 (function(){
 var pill=document.querySelector('header .bal');if(!pill||!window.S)return;
-var KEY='chickyup_cur',R=null,cur='gram',timer=0;
+var KEY='chickyup_cur',R=null,cur='gram',timer=0;try{R=JSON.parse(localStorage.getItem('chickyup_rates')||'null')}catch(e){}
 try{cur=localStorage.getItem(KEY)||'gram'}catch(e){}
 var C={gram:{n:'Gram',i:'💎',u:'GRAM'},usdt:{n:'USDT',i:'₮',u:'USDT'},stars:{n:'Stars',i:'⭐',u:'STARS'},rub:{n:'RUB',i:'₽',u:'RUB'}};
 if(!C[cur])cur='gram';
@@ -2405,7 +2412,7 @@ var st=document.createElement('style');st.textContent='.cur-on>*:not(#balx):not(
 '#curm button{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:8px;padding:14px;border-radius:14px;border:2px solid transparent;background:rgba(255,255,255,.07);color:#fff;font:700 15px system-ui;cursor:pointer}#curm button.on{border-color:#7b61ff}#curm button i{font-style:normal;width:26px;text-align:center;font-size:18px}#curm button b{margin-left:auto}#curm small{display:block;opacity:.6;font-size:12px;line-height:1.5;margin-top:4px}';
 document.head.appendChild(st);
 var bx=document.createElement('span');bx.id='balx';var bu=document.createElement('small');bu.id='balu';
-var m=document.createElement('div');m.id='curm';m.innerHTML='<div class="bx" role="dialog"><h4>Валюта баланса</h4>'+Object.keys(C).map(function(k){return '<button type="button" data-c="'+k+'"><i data-noi18n>'+C[k].i+'</i><span data-noi18n>'+C[k].n+'</span><b data-noi18n></b></button>'}).join('')+'<small id="curr"></small><small>Курс примерный. Ставки и вывод остаются в Gram.</small></div>';
+var m=document.createElement('div');m.id='curm';m.innerHTML='<div class="bx" role="dialog"><h4>Валюта баланса</h4>'+Object.keys(C).map(function(k){return '<button type="button" data-c="'+k+'"><i data-noi18n>'+C[k].i+'</i><span data-noi18n>'+C[k].n+'</span><b data-noi18n></b></button>'}).join('')+'<small id="curr"></small><small>Курс примерный. Баланс, ставки и выигрыши во всех играх — в выбранной валюте. Пополнение и вывод — в окне «+».</small></div>';
 document.body.appendChild(m);
 function set(e,t){if(e&&e.textContent!==t)e.textContent=t}
 function draw(){
@@ -2416,10 +2423,24 @@ function draw(){
  var h=document.getElementById('hbal');if(h){var hx=document.getElementById('hbx');if(!hx){hx=document.createElement('span');hx.id='hbx';h.parentNode.appendChild(hx)}h.parentNode.classList.toggle('cur-hero',on);hx.style.display=on?'':'none';set(hx,on?'≈ '+conv(cur)+' '+C[cur].u:'')}
  m.querySelectorAll('[data-c]').forEach(function(b){var k=b.dataset.c;b.classList.toggle('on',k===cur);set(b.querySelector('b'),(k==='gram'?'':'≈ ')+conv(k))});
  set(document.getElementById('curr'),R&&R.gramUsd>0?'1 Gram ≈ '+num(R.gramUsd,3)+' USDT'+(R.usdRub>0?' ≈ '+num(R.gramUsd*R.usdRub,2)+' ₽':'')+(R.starUsd>0?' ≈ '+num(R.gramUsd/R.starUsd,0)+' ⭐':''):'Курс временно недоступен, попробуй позже')}
-function load(){fetch('/api/rates').then(function(r){return r.ok?r.json():null}).then(function(d){if(d){R=d;draw()}}).catch(function(){})}
+function load(){fetch('/api/rates').then(function(r){return r.ok?r.json():null}).then(function(d){if(d){R=d;try{localStorage.setItem('chickyup_rates',JSON.stringify(d))}catch(x){}var nm=window.__curM(window.__CUR.k==='gram'?cur:window.__CUR.k,d);if(window.__CUR.k!=='gram'&&nm>0)window.__CUR.m=nm;else if(cur!=='gram'&&window.__CUR.k==='gram'&&nm>0&&!sessionStorage.cuRl){sessionStorage.cuRl=1;location.reload()}draw()}}).catch(function(){})}
 pill.title='Валюта';pill.onclick=function(e){e.stopPropagation();load();draw();m.classList.add('on')};
-m.onclick=function(e){var b=e.target.closest('[data-c]');if(b){cur=b.dataset.c;try{localStorage.setItem(KEY,cur)}catch(x){}draw();m.classList.remove('on')}else if(e.target===m)m.classList.remove('on')};
+m.onclick=function(e){var b=e.target.closest('[data-c]');if(b){var nc=b.dataset.c;if(nc!=='gram'&&!(window.__curM(nc,R)>0)){draw();return}if(nc===cur){m.classList.remove('on');return}cur=nc;try{localStorage.setItem(KEY,cur);sessionStorage.removeItem('cuRl')}catch(x){}location.reload()}else if(e.target===m)m.classList.remove('on')};
 load();draw();setInterval(draw,500);setInterval(load,5*60e3);
+})();
+</script>
+<script>
+/* подмена подписей «Gram» и сумм в тексте на выбранную валюту (баланс внутри остаётся в Gram) */
+(function(){var C=window.__CUR;if(C.k==='gram'||!(C.m>0))return;
+var re=/(\d[\d\s\u00a0\u202f]*(?:[.,]\d+)?)(\u200b?)(\s*)(Gram|GRAM)(?![A-Za-z])/g,orig=new WeakMap(),out=new WeakMap();
+function skip(n){for(var e=n.parentNode;e&&e!==document.body;e=e.parentNode){if(e.id==='dpOv'||e.id==='curm'||e.tagName==='SCRIPT'||e.tagName==='STYLE'||e.tagName==='TEXTAREA')return true}return false}
+function cv(s){return s.replace(re,function(m,n,mk,sp,u){if(mk)return n+sp+C.u;var v=parseFloat(n.replace(/[\s\u00a0\u202f]/g,'').replace(',','.'));if(!isFinite(v))return m;return C.f(v*C.m)+sp+C.u}).replace(/(^|[^A-Za-z])(Gram|GRAM)(?![A-Za-z])/g,function(m,p,u){return p+(u==='GRAM'?C.u.toUpperCase():C.u)}).replace(/\u200b/g,'')}
+function fix(n){if(n.nodeType!==3||skip(n))return;var d=n.data;if(out.has(n)&&out.get(n)===d)return;if(d.indexOf('Gram')<0&&d.indexOf('GRAM')<0&&d.indexOf('\u200b')<0)return;var r=cv(d);if(r!==d){out.set(n,r);n.data=r}}
+function walk(el){if(el.nodeType===3){fix(el);return}if(el.nodeType!==1||el.tagName==='SCRIPT'||el.tagName==='STYLE')return;for(var c=el.firstChild;c;c=c.nextSibling)walk(c)}
+function lab(){document.querySelectorAll('.stake .sx').forEach(function(e){var t=C.u.toUpperCase();if(e.textContent!==t)e.textContent=t})}
+var mo=new MutationObserver(function(ms){ms.forEach(function(m){if(m.type==='characterData')fix(m.target);else m.addedNodes.forEach(walk)});lab()});
+['bet','bbet','rcbet','slbet','pbet','jbet','upbet','minbet','dcbet'].forEach(function(id){var i=document.getElementById(id);if(i&&C.k!=='usdt'&&(i.value==='1'||i.value==='10'))i.value=Math.max(1,Math.round(C.m*(i.value==='10'?10:1)))});
+mo.observe(document.body,{childList:true,subtree:true,characterData:true});walk(document.body);lab();
 })();
 </script>
 <script>
