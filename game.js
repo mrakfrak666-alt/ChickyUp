@@ -203,7 +203,7 @@ function cbSet(cs) {
   const seen = new Set(); let p = 0; const list = [];
   for (const x of cs) {
     if (!Array.isArray(x)) return null; const [c, q] = x;
-    if (!Number.isInteger(c) || !CASES[c] || CASES[c][5] || seen.has(c) || !Number.isInteger(q) || q < 1 || q > 5) return null;
+    if (!Number.isInteger(c) || !CASES[c] || seen.has(c) || !Number.isInteger(q) || q < 1 || q > 5) return null;
     seen.add(c); p += CASES[c][0] * q; list.push([c, q]);
   }
   list.sort((a, z) => CASES[a[0]][0] - CASES[z[0]][0] || a[0] - z[0]);
@@ -218,10 +218,10 @@ function battle(st, b) {
   const d = [], sums = []; let mx = -1, ties = [];
   for (let j = 0; j <= n; j++) { const row = S.r.map(pkc); d.push(row); const t = row.reduce((a, k) => a + cv(k), 0); sums.push(t); if (t > mx) { mx = t; ties = [j]; } else if (t === mx) ties.push(j); }
   const w = ties[crypto.randomInt(0, ties.length)];
-  const ks = (w === 0 ? [].concat(...d) : d[0].slice()).sort((a, z) => cv(z) - cv(a));
+  const ks = (w === 0 ? [].concat(...d) : d[0].slice()).filter(k => k >= 0).sort((a, z) => cv(z) - cv(a)); /* -1 = пусто */
   rec(st, 'battle', p, w === 0 ? ks.reduce((a, k) => a + cv(k), 0) : 0);
-  if (w === 0) { ks.forEach(k => addG(st, k)); hist(st, nm(ks[0]) + ' · победа в битве кейсов, ' + ks.length + ' подарков'); }
-  else hist(st, nm(ks[0]) + ' · проигрыш в битве, −' + fmt(p) + ' Gram');
+  if (w === 0) { ks.forEach(k => addG(st, k)); hist(st, (ks.length ? nm(ks[0]) + ' · ' : '⚔️ ') + 'победа в битве кейсов, ' + ks.length + ' подарков'); }
+  else hist(st, (ks.length ? nm(ks[0]) + ' · ' : '⚔️ ') + 'проигрыш в битве, −' + fmt(p) + ' Gram');
   return { res: { d, w, p, r: S.r } };
 }
 
@@ -269,11 +269,11 @@ function battlePlay(L, l, states, now) {
   const w = ties[crypto.randomInt(0, ties.length)];
   l.seats.forEach((s, j) => {
     if (!s.pid) return;
-    const st = states.get(s.pid), win = j === w, ks = (win ? [].concat(...d) : d[j].slice()).sort((a, z) => cv(z) - cv(a));
+    const st = states.get(s.pid), win = j === w, ks = (win ? [].concat(...d) : d[j].slice()).filter(k => k >= 0).sort((a, z) => cv(z) - cv(a));
     st.cbw = null; st.tc = (st.tc || 0) + l.r.length;
     rec(st, 'battle', l.p, win ? ks.reduce((a, k) => a + cv(k), 0) : 0);
-    if (win) { ks.forEach(k => addG(st, k)); hist(st, nm(ks[0]) + ' · победа в битве кейсов, ' + ks.length + ' подарков'); }
-    else hist(st, nm(ks[0]) + ' · проигрыш в битве, −' + fmt(l.p) + ' Gram');
+    if (win) { ks.forEach(k => addG(st, k)); hist(st, (ks.length ? nm(ks[0]) + ' · ' : '⚔️ ') + 'победа в битве кейсов, ' + ks.length + ' подарков'); }
+    else hist(st, (ks.length ? nm(ks[0]) + ' · ' : '⚔️ ') + 'проигрыш в битве, −' + fmt(l.p) + ' Gram');
   });
   L.finish(l, d, w, now);
   return true;
