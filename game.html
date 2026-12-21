@@ -3234,38 +3234,19 @@ html.lt input,html.lt textarea,html.lt select{color:var(--tx)!important;-webkit-
 html.lt input::placeholder{color:var(--mut)!important;-webkit-text-fill-color:var(--mut)}
 html.lt .upm .mb.on,html.lt .upm .mb.on:before{background:#fff1bf!important;color:var(--tx)!important}
 html.lt .dci i,html.lt .dci{color:var(--mut)}
+/* v8: без блока баланса сверху */
+html body #v-games .hero{display:none!important}
+html body #v-games .sec:first-of-type{margin-top:6px}
 
 </style><script>/* ChickyUp theme v7: тема, сетка игр, чистые заголовки */
 (function(){
 var D=document,H=D.documentElement;
 function lang(){try{return localStorage.getItem('chickyup_lang')||'ru'}catch(e){return 'ru'}}
 function T(o){return o[lang()]||o.ru}
-/* ---------- тема ---------- */
-var KEY='chickyup_theme';
-function getTh(){try{return localStorage.getItem(KEY)||'dark'}catch(e){return 'dark'}}
-var SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>';
-var MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>';
-function applyTh(t,save){
-  H.classList.toggle('lt',t==='light');
-  if(save)try{localStorage.setItem(KEY,t)}catch(e){}
-  var b=D.getElementById('gbth');if(b){b.innerHTML=t==='light'?MOON:SUN;b.setAttribute('aria-label',T({ru:'Тема',uk:'Тема',en:'Theme'}))}
-  D.querySelectorAll('.gbtheme button').forEach(function(x){x.classList.toggle('on',x.dataset.th===t)});
-  try{var w=window.Telegram&&Telegram.WebApp;var c=t==='light'?'#f2f2f6':'#0f0f13';w&&w.setHeaderColor&&w.setHeaderColor(c);w&&w.setBackgroundColor&&w.setBackgroundColor(c);w&&w.setBottomBarColor&&w.setBottomBarColor(c)}catch(e){}
-  setTimeout(ink,60);
-}
-function themeUI(){
-  var hd=D.querySelector('header');
-  if(hd&&!D.getElementById('gbth')){var b=D.createElement('button');b.type='button';b.id='gbth';
-    b.onclick=function(){applyTh(H.classList.contains('lt')?'dark':'light',1)};
-    var pill=hd.querySelector('.bal');var anchor=pill&&pill.parentNode!==hd?pill.parentNode:pill;hd.insertBefore(b,anchor||null)}
-  var lg=D.querySelector('#v-set .lg');
-  if(lg&&!D.querySelector('.gbtheme')){var sg=lg.closest('.sg');var h=D.createElement('h3');h.className='gbth3';
-    var box=D.createElement('div');box.className='sg';box.innerHTML='<div class="lg gbtheme" data-noi18n><button type="button" data-th="dark"></button><button type="button" data-th="light"></button></div>';
-    sg.parentNode.insertBefore(h,sg.nextSibling);h.parentNode.insertBefore(box,h.nextSibling);
-    box.querySelectorAll('button').forEach(function(x){x.onclick=function(){applyTh(x.dataset.th,1)}})}
-  var h3=D.querySelector('.gbth3');if(h3)set(h3,T({ru:'Тема',uk:'Тема',en:'Theme'}));
-  D.querySelectorAll('.gbtheme button').forEach(function(x){set(x,x.dataset.th==='light'?T({ru:'Светлая',uk:'Світла',en:'Light'}):T({ru:'Тёмная',uk:'Темна',en:'Dark'}));x.classList.toggle('on',x.dataset.th===getTh())});
-}
+/* ---------- только тёмная тема ---------- */
+try{localStorage.removeItem('chickyup_theme')}catch(e){}H.classList.remove('lt');
+function applyTh(){H.classList.remove('lt');try{var w=window.Telegram&&Telegram.WebApp;w&&w.setHeaderColor&&w.setHeaderColor('#0f0f13');w&&w.setBackgroundColor&&w.setBackgroundColor('#0f0f13');w&&w.setBottomBarColor&&w.setBottomBarColor('#0f0f13')}catch(e){}}
+function themeUI(){}
 function set(e,t){if(e&&e.textContent!==t)e.textContent=t}
 /* ---------- главная: крупная игра + сетка ---------- */
 var G={b1:[{ru:'Ракета',uk:'Ракета',en:'Rocket'},{ru:'Забери до взрыва',uk:'Забери до вибуху',en:'Cash out before it blows'}],
@@ -3331,8 +3312,8 @@ function ink(){
 function all(){try{themeUI();home();dep();emo()}catch(e){}}
 var t1;function soon(){clearTimeout(t1);t1=setTimeout(function(){all();ink()},80)}
 function hook(n){var f=window[n];if(typeof f!=='function'||f.__gb)return;var g=function(){var r=f.apply(this,arguments);soon();setTimeout(ink,450);return r};g.__gb=1;window[n]=g}
-applyTh(getTh(),0);
-function init(){all();['tab','go','rate','inv'].forEach(hook);applyTh(getTh(),0);
+applyTh();
+function init(){all();['tab','go','rate','inv'].forEach(hook);applyTh();
   try{new MutationObserver(soon).observe(D.body,{childList:true,subtree:true})}catch(e){}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init);else init();
 setTimeout(init,1200);setTimeout(all,3000);
