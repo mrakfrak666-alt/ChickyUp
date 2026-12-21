@@ -189,6 +189,7 @@ async function creditPlayer(pl, coins, label, dep, wager) { /* dep — это п
   const st = game.normalize(pl.state || game.defaultState());
   st.b = (+st.b || 0) + coins;
   if (dep || wager) st.wg = (+st.wg || 0) + coins;
+  if (dep) { try { PROMO.depBonus(pl, st, coins); } catch (e) { console.error('dep bonus', e.message); } }
   st.h = [((label || '💎 Пополнение') + ' · +' + fmtG(coins) + ' Gram')].concat(Array.isArray(st.h) ? st.h : []).slice(0, 40);
   pl.state = st; pl.updated = now(); pl.arev++; pl.ver++;
   await flush();
@@ -212,6 +213,7 @@ const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, cred
 const SUP = require('./support')({ getB: () => B, now });
 const BOT = require('./bot')({ SUP, BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode, refStart: (a, b) => REF.bind(a, b, 'start') });
 const REF = require('./referrals')({ getB: () => B, BOT_TOKEN, fmtG, creditPlayer: (...a) => creditPlayer(...a), audit: (...a) => audit(...a), send, authUser, limited, ensurePlayer, testmode, game, picOf: id => picOf(id) });
+const PROMO = require('./promo')({ getB: () => B, game, audit: (...a) => audit(...a), send, authUser, limited, ensurePlayer, testmode, flush: () => flush(), picOf: id => picOf(id), link: id => REF.link(id), say: (...a) => REF.say(...a) });
 const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
 const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
 /* курсы для показа баланса в другой валюте (только отображение, на ставки не влияет) */
@@ -282,6 +284,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p.startsWith('/api/ref') || p.startsWith('/api/nick')) { if (await REF.handle(req, res, p, ip)) return; }
+    if (p.startsWith('/api/fcase') || p === '/api/bonus') { if (await PROMO.handle(req, res, p, ip, url)) return; }
     /* ----- игрок ----- */
     if (p === '/api/state' || p === '/api/rev') {
       if (limited(ip, 240)) return send(res, 429, { error: 'rate' });
@@ -658,6 +661,7 @@ async function main() {
   B = await store.open({ DATA_DIR, TURSO_URL: process.env.TURSO_URL, TURSO_TOKEN: process.env.TURSO_TOKEN });
   await loadCfg();
   await REF.init();
+  await PROMO.init();
   try { /* платежи старше первого запуска не трогаем */
     const c = (await B.batch([["SELECT value FROM config WHERE key='dep.since'", []]]))[0].rows[0];
     if (c) depSince = +JSON.parse(c.value); else { depSince = now() - 120000; await B.batch([["INSERT OR IGNORE INTO config(key,value,updated) VALUES('dep.since',?,?)", [JSON.stringify(depSince), now()]]]); }

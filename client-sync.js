@@ -162,7 +162,9 @@
    poll=setInterval(function(){if(Date.now()-t0>(inv?6:20)*60e3){clearInterval(poll);st.textContent=inv?'Счёт закрыт: время на оплату вышло (5 минут). Создай новый.':'Платёж пока не найден. Он зачислится сам, как только придёт.';return}
     fetch('/api/rev',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(d){
      if(d&&d.arev>FANUP_SERVER.arev){clearInterval(poll);fetch('/api/state',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}).then(function(s){if(s.state){try{sessionStorage.setItem('fanup_dep','1')}catch(e){}FANUP_SERVER.raw('playup',JSON.stringify(s.state));location.reload()}})}}).catch(function(){})},4000)}
-  sel(window.__dpTab===2?'wd':'gram');window.__dpTab=1;
+  sel(window.__dpTab===2?'wd':'gram');
+  if(window.__dpTab!==2&&window.__dpMenu){try{window.__dpMenu({c:c,hd:hd,bl:bl,tabs:tabs,panes:panes,sel:sel,TABS:TABS,close:close,bk:bk,st:st,i:i})}catch(e){}}
+  window.__dpTab=1;
   document.body.appendChild(ov);
  }
  /* ===== вывод ===== */

@@ -28,6 +28,8 @@ function normalize(st) {
   for (const k of Object.keys(st.g)) { const c = Math.floor(+st.g[k]); if (!(c > 0) || !NF[+k]) delete st.g[k]; else st.g[k] = c; }
   if (st.pd != null && !NF[+st.pd]) st.pd = null;
   if (!st.stats || typeof st.stats !== 'object' || Array.isArray(st.stats)) st.stats = {};
+  if (st.lb !== undefined && !Array.isArray(st.lb)) st.lb = [];
+  if (Array.isArray(st.lb)) st.lb = st.lb.filter(x => x && NF[+x.k] && +x.goal > 0 && Number.isFinite(+x.c)).slice(0, 20);
   st.tc = Math.floor(+st.tc) || 0; st.tb = Math.floor(+st.tb) || 0; st.srv = 1; st.v2 = 1; st.v3 = 1;
   return st;
 }
@@ -38,7 +40,7 @@ function keepPd(st) { const k = st.pd; if (k == null) return; st.pd = null; addG
 function rec(st, game, bet, pay) {
   const s = st.stats && typeof st.stats === 'object' ? st.stats : (st.stats = {});
   bet = Math.max(0, Math.round(bet || 0)); pay = Math.max(0, Math.round(pay || 0));
-  if (st.wg > 0) st.wg = Math.max(0, st.wg - bet); /* отыгрыш пополнения */
+  if (st.wg > 0 && !st._bonusRec) st.wg = Math.max(0, st.wg - bet); /* отыгрыш пополнения (ставки бонусом не считаются) */
   s.n = (s.n || 0) + 1; s.t = (s.t || 0) + bet; s.p = (s.p || 0) + pay; s.gm = s.gm || {}; s.gm[game] = (s.gm[game] || 0) + 1;
   s.gt = s.gt || {}; const g = s.gt[game] || (s.gt[game] = [0, 0]); g[0] += bet; g[1] += pay;
   if (!s.f) s.f = Date.now();
@@ -123,7 +125,7 @@ const mprob = (n, m) => { let p = 1; for (let i = 0; i < n; i++) p *= (MN - m - 
 const mmult = (n, m) => n ? Math.floor(.85 / mprob(n, m) * 100) / 100 : 1;
 function mnCash(st) {
   const g = st.mn, x = mmult(g.o.length, g.m), w = Math.floor(g.b * x), p = st._mx || [];
-  rec(st, 'mines', g.b, w); st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
+  if (g.bx) st._bonusRec = 1; rec(st, 'mines', g.b, w); delete st._bonusRec; if (g.bx) lbPay(st, g.bx, w); else st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
   return { res: { cash: true, x, w, p } };
 }
 function mines(st, b) {
@@ -139,7 +141,7 @@ function mines(st, b) {
     const i = b.i; if (!Number.isInteger(i) || i < 0 || i >= MN || g.o.includes(i)) return { error: 'bad cell' };
     const p = st._mx;
     if (!p.includes(i) && rnd() < .04) p[crypto.randomInt(0, p.length)] = i; /* правило игры: иногда безопасная клетка оказывается миной */
-    if (p.includes(i)) { rec(st, 'mines', g.b, 0); st.mn = null; st._mx = null; hist(st, '💣 Мины · подорвался, ставка ' + fmt(g.b) + ' Gram сгорела'); return { res: { boom: true, p, hit: i } }; }
+    if (p.includes(i)) { if (g.bx) st._bonusRec = 1; rec(st, 'mines', g.b, 0); delete st._bonusRec; if (g.bx) lbPay(st, g.bx, 0); st.mn = null; st._mx = null; hist(st, '💣 Мины · подорвался, ставка ' + fmt(g.b) + ' Gram сгорела'); return { res: { boom: true, p, hit: i } }; }
     g.o.push(i); if (g.o.length >= MN - g.m) return mnCash(st);
     return { res: { ok: true } };
   }
@@ -156,10 +158,10 @@ function bunny(st, b) {
     st.b -= a; st.tb++; st.bu = { b: a, ch: c, p: 0, m: 1 }; return { res: {} };
   }
   const u = st.bu; if (!u) return { error: 'нет игры' };
-  const cash = () => { const w = Math.floor(u.b * u.m); rec(st, 'bunny', u.b, w); st.b += w; st.bu = null; return { res: { cash: true, w } }; };
+  const cash = () => { const w = Math.floor(u.b * u.m); if (u.bx) st._bonusRec = 1; rec(st, 'bunny', u.b, w); delete st._bonusRec; if (u.bx) lbPay(st, u.bx, w); else st.b += w; st.bu = null; return { res: { cash: true, w } }; };
   if (b.a === 'bjump') {
     if (rnd() < BPR[u.ch][0]) { u.p++; u.m *= BPR[u.ch][1]; if (u.p >= BBN) return cash(); return { res: { ok: true } }; }
-    rec(st, 'bunny', u.b, 0); st.bu = null; return { res: { ok: false } };
+    if (u.bx) st._bonusRec = 1; rec(st, 'bunny', u.b, 0); delete st._bonusRec; if (u.bx) lbPay(st, u.bx, 0); st.bu = null; return { res: { ok: false } };
   }
   if (b.a === 'bcash') { if (!u.p) return { error: 'сделай прыжок' }; return cash(); }
   return { error: 'bad' };
@@ -317,10 +319,10 @@ function rkResolve(st, ctx, manual) {
   const r = ctx.rocket.round(rk.n), now = ctx.now, K = ctx.rocket.K;
   if (rk.a && r.cp > rk.a && now >= r.L + K * Math.log(rk.a)) return rkPay(st, rk.a);
   if (manual && now >= r.L && now < r.crashAt) return rkPay(st, Math.exp((now - r.L) / K));
-  if (now >= r.crashAt) { rec(st, 'rocket', rk.b, 0); st.rk = null; return { lost: true, cp: r.cp }; }
+  if (now >= r.crashAt) { if (rk.bx) st._bonusRec = 1; rec(st, 'rocket', rk.b, 0); delete st._bonusRec; if (rk.bx) lbPay(st, rk.bx, 0); st.rk = null; return { lost: true, cp: r.cp }; }
   return null;
 }
-function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); rec(st, 'rocket', rk.b, w); st.b += w; st.rk = null; return { win: true, m, w }; }
+function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); if (rk.bx) st._bonusRec = 1; rec(st, 'rocket', rk.b, w); delete st._bonusRec; if (rk.bx) lbPay(st, rk.bx, w); else st.b += w; st.rk = null; return { win: true, m, w }; }
 function rocket(st, b, ctx) {
   if (!ctx || !ctx.rocket) return { error: 'ракета недоступна' };
   if (b.a === 'rbet') {
@@ -335,7 +337,61 @@ function rocket(st, b, ctx) {
   return { res: x || { pending: true } };
 }
 
+/* ---- бонусные подарки за пополнение ----
+   Подарок даёт бонусный баланс, равный его цене (c). Им можно ставить в играх; когда бонус вырастет до цели
+   (goal = ×30 от цены подарка), подарок переходит в инвентарь. Если бонус проигран (меньше 0,1 Gram) — подарок сгорает. */
+const lbFind = (st, id) => Array.isArray(st.lb) ? st.lb.find(x => x.t === id) : null;
+function lbCheck(st) {
+  if (!Array.isArray(st.lb)) return;
+  st.lb = st.lb.filter(x => {
+    if (x.live) return true;
+    if (x.c >= x.goal) { addG(st, x.k); hist(st, nm(x.k) + ' · бонус разогнан до ×' + Math.round(x.goal / x.v) + ', подарок твой'); return false; }
+    if (x.c < 10) { hist(st, nm(x.k) + ' · бонус проигран, подарок сгорел'); return false; }
+    return true;
+  });
+}
+function lbPay(st, id, w) { const x = lbFind(st, id); if (!x) return; x.c += w; x.live = 0; lbCheck(st); }
+const BONUS_INSTANT = { slot: 'bet', dice: 'bet', race: 'bet', up: 'sv' }, BONUS_LIVE = { rbet: 'rk', mnstart: 'mn', bstart: 'bu' };
+
+/* ставка подарками: подарки из инвентаря превращаются в Gram по своей цене прямо перед ставкой.
+   Если ставка не прошла — всё возвращается как было. Работает во всех играх со ставкой. */
+const GBET = new Set(['open', 'up', 'slot', 'dice', 'mnstart', 'bstart', 'race', 'cb', 'cbnew', 'cbjoin', 'jbet', 'pvbet', 'rbet']);
 function act(st, b, ctx) {
+  if (b && b.bonus !== undefined) return actBonus(st, b, ctx);
+  const gs = b && b.gifts;
+  if (gs === undefined) return act0(st, b, ctx);
+  if (!GBET.has(b.a)) return { error: 'Здесь подарками ставить нельзя' };
+  if (!Array.isArray(gs) || !gs.length || gs.length > 50 || !gs.every(isIdx)) return { error: 'Выбери подарки для ставки' };
+  const need = {}; gs.forEach(k => { need[k] = (need[k] || 0) + 1; });
+  for (const k of Object.keys(need)) if (!((st.g[k] || 0) >= need[k])) return { error: 'Этого подарка уже нет в инвентаре' };
+  const snap = JSON.stringify({ g: st.g, b: st.b, h: st.h, sn: st.sn });
+  let v = 0; for (const k of Object.keys(need)) { st.g[k] -= need[k]; if (!st.g[k]) delete st.g[k]; v += cv(+k) * need[k]; }
+  st.b += v;
+  const r = act0(st, b, ctx);
+  if (r.error) { const o = JSON.parse(snap); st.g = o.g; st.b = o.b; st.h = o.h; st.sn = o.sn; return r; }
+  hist(st, '🎁 Ставка подарками: ' + gs.length + ' шт · ' + fmt(v) + ' Gram');
+  if (r.res && typeof r.res === 'object') r.res.gv = v;
+  return r;
+}
+function actBonus(st, b, ctx) {
+  const x = lbFind(st, b.bonus); if (!x) return { error: 'Бонус уже закончился' };
+  if (x.live) return { error: 'Бонус уже в игре — дождись конца раунда' };
+  const fi = BONUS_INSTANT[b.a], fl = BONUS_LIVE[b.a];
+  if (!fi && !fl) return { error: 'Бонусом можно играть в ракете, апгрейде, слотах, дайсах, минах, зайчике и гонке' };
+  if (b.a === 'up' && b.m !== 'cc') return { error: 'Бонусом в апгрейде можно только Gram → Gram' };
+  const a = b[fi || 'bet']; if (!Number.isInteger(a) || a < 10) return { error: 'Минимальная ставка 0,1 Gram' };
+  if (a > x.c) return { error: 'На бонусе только ' + fmt(x.c) + ' Gram' };
+  const b0 = st.b, snap = JSON.stringify(st.lb);
+  st.b += a; x.c -= a; st._bonusRec = 1;
+  let r; try { r = act0(st, b, ctx); } finally { delete st._bonusRec; }
+  if (r.error) { st.b = b0; st.lb = JSON.parse(snap); return r; }
+  if (fi) { const pay = st.b - b0; st.b = b0; x.c += Math.max(0, pay); }
+  else { const o = st[fl]; if (o) { o.bx = x.t; x.live = 1; } st.b = b0; }
+  lbCheck(st);
+  if (r.res && typeof r.res === 'object') r.res.bonus = 1;
+  return r;
+}
+function act0(st, b, ctx) {
   switch (b && b.a) {
     case 'open': { /* открыть кейс (n = 1…5 штук сразу) */
       const i = b.i; if (!Number.isInteger(i) || !CASES[i]) return { error: 'нет такого кейса' };

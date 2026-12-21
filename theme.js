@@ -74,7 +74,7 @@ var t1;function soon(){clearTimeout(t1);t1=setTimeout(function(){all();ink()},80
 function hook(n){var f=window[n];if(typeof f!=='function'||f.__gb)return;var g=function(){var r=f.apply(this,arguments);soon();setTimeout(ink,450);return r};g.__gb=1;window[n]=g}
 applyTh();
 function init(){all();['tab','go','rate','inv'].forEach(hook);applyTh();
-  try{new MutationObserver(soon).observe(D.body,{childList:true,subtree:true})}catch(e){}}
+  try{new MutationObserver(function(){if(!t1)t1=setTimeout(function(){t1=0;all();ink()},120)}).observe(D.body,{childList:true,subtree:true})}catch(e){}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',init);else init();
 setTimeout(init,1200);setTimeout(all,3000);
 })();

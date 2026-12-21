@@ -142,5 +142,5 @@ module.exports = function makeRef(ctx) {
     else { send(res, 405, { error: 'method' }); return true; }
     send(res, out.error && !out.info ? 400 : 200, out); return true;
   }
-  return { init, handle, bind, onDeposit, idOfCode, codeOf };
+  return { init, handle, bind, onDeposit, idOfCode, codeOf, link, say: (c, t) => ctx.say(c, t) };
 };
