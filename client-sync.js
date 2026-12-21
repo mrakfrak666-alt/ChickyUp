@@ -72,7 +72,7 @@
   Promise.all([fetch('/api/deposit/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.json()}),fetch('/api/pay/info',{headers:FANUP_SERVER.hdr()}).then(function(r){return r.ok?r.json():{err:'ошибка '+r.status}}).catch(function(){return {err:'нет связи'}})]).then(function(a){var i=a[0];if(!i.address)throw 0;i.pay=a[1];draw(i)}).catch(function(){note('Не удалось открыть пополнение')});
  }
  function draw(i){
-  var AC='#8470de',BG2='#2a2a2f',BG3='#1f1f23';
+  var AC='#ffcc00',BG2='#2a2a2f',BG3='#1f1f23';
   var IC={
    gram:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3d8bff"/><path d="M7 8.2h10L12 18z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 8.2V18" stroke="#fff" stroke-width="1.6"/></svg>',
    crypto:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#17b3e6"/><rect x="6.5" y="8" width="11" height="8.5" rx="2.4" fill="#fff"/><circle cx="9.8" cy="12" r="1.2" fill="#17b3e6"/><circle cx="14.2" cy="12" r="1.2" fill="#17b3e6"/><path d="M12 8V6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="5.6" r="1" fill="#fff"/></svg>',
@@ -82,7 +82,7 @@
    wd:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#7b7b8a"/><path d="M8.5 15.5l7-7M9.5 8.5h6v6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
    pen:'<svg viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a1.8 1.8 0 012.5 0l1 1a1.8 1.8 0 010 2.5L8.5 19z" fill="#b9b3ff"/></svg>'};
   function ico(k,n){var e=el('span','display:inline-flex;flex:none;width:'+n+'px;height:'+n+'px');e.innerHTML=IC[k]||IC.crypto;return e}
-  if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:'+AC+'!important;color:#fff!important}';document.head.appendChild(st0)}
+  if(!document.getElementById('dpCss')){var st0=document.createElement('style');st0.id='dpCss';st0.textContent='@keyframes dpFade{from{opacity:0}to{opacity:1}}#dpSheet input::-webkit-outer-spin-button,#dpSheet input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}#dpSheet input{-moz-appearance:textfield}#dpSheet button{transition:transform .12s,opacity .2s,background .2s}#dpSheet button:active{transform:scale(.97)}#dpSheet .dpch.on{background:'+AC+'!important;color:#141000!important}';document.head.appendChild(st0)}
   var ov=el('div','position:fixed;inset:0;z-index:99990;background:#141416;animation:dpFade .2s;overflow:auto;-webkit-overflow-scrolling:touch');ov.id='dpOv';
   var c=el('div','max-width:460px;margin:0 auto;min-height:100%;color:#fff;font:500 15px system-ui;box-sizing:border-box;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(24px + env(safe-area-inset-bottom,0px))');c.id='dpSheet';
   ov.appendChild(c);
@@ -103,7 +103,7 @@
   TABS.forEach(function(t){var b=el('button','border:0;border-radius:18px;padding:11px 2px 9px;background:none;color:#b4b4c0;font:600 13px system-ui;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px');b.appendChild(ico(t[1],28));b.appendChild(el('span','',t[2]));b.onclick=function(){sel(t[0])};tabs.appendChild(b);tbs[t[0]]=b;panes[t[0]]=el('div',t[0]==='gram'?'':'display:none')});
   c.appendChild(tabs);TABS.forEach(function(t){c.appendChild(panes[t[0]])});
   var st=el('div','margin-top:12px;color:#9a9aa6;text-align:center;font-size:14px;min-height:18px');c.appendChild(st);
-  function sel(k){TABS.forEach(function(t){var a=t[0]===k;panes[t[0]].style.display=a?'block':'none';tbs[t[0]].style.background=a?AC:'none';tbs[t[0]].style.color=a?'#fff':'#b4b4c0'});if(k==='wd'&&!panes.wd.dataset.b){panes.wd.dataset.b=1;buildWd(panes.wd,i)}if(k!=='wd')i.showBal('');else if(panes.wd._top)panes.wd._top();st.textContent=''}
+  function sel(k){TABS.forEach(function(t){var a=t[0]===k;panes[t[0]].style.display=a?'block':'none';tbs[t[0]].style.background=a?AC:'none';tbs[t[0]].style.color=a?'#141000':'#b4b4c0'});if(k==='wd'&&!panes.wd.dataset.b){panes.wd.dataset.b=1;buildWd(panes.wd,i)}if(k!=='wd')i.showBal('');else if(panes.wd._top)panes.wd._top();st.textContent=''}
   function lbl(t){return el('div','color:#b4b4c0;font-size:14px;margin:4px 2px 8px',t)}
   function primary(t){return el('button','width:100%;padding:16px;border-radius:16px;border:0;font:700 17px system-ui;color:#fff;background:'+AC+';cursor:pointer;margin:14px 0 10px',t)}
   /* ---- Gram (TON) ---- */
@@ -124,7 +124,7 @@
   pay.onclick=function(){if(!ok())return;link(url('https://app.tonkeeper.com/'));wait()};
   var man=el('div','');
   var mh=el('button','width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;background:'+BG3+';border:1px solid rgba(132,112,222,.55);border-radius:16px;color:#fff;font:700 15px system-ui;padding:13px 14px;cursor:pointer','');
-  var ml=el('span','display:flex;align-items:center;gap:10px');ml.appendChild(ico('pen',22));ml.appendChild(el('span','','Перевести вручную'));mh.appendChild(ml);var ar=el('span','transition:transform .2s;color:#b9b3ff;font-size:16px','▾');mh.appendChild(ar);man.appendChild(mh);
+  var ml=el('span','display:flex;align-items:center;gap:10px');ml.appendChild(ico('pen',22));ml.appendChild(el('span','','Перевести вручную'));mh.appendChild(ml);var ar=el('span','transition:transform .2s;color:#ffcc00;font-size:16px','▾');mh.appendChild(ar);man.appendChild(mh);
   var mb=el('div','display:none;padding-top:10px');man.appendChild(mb);
   mh.onclick=function(){var o=mb.style.display!=='none';if(!o&&!poll)wait();mb.style.display=o?'none':'block';ar.style.transform=o?'':'rotate(180deg)'};
   function field(l,val){var f=el('div','margin-bottom:8px;background:'+BG3+';border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 12px');f.appendChild(el('div','color:#9a9aa6;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px',l));var r=el('div','display:flex;gap:10px;align-items:center');r.appendChild(el('div','flex:1;min-width:0;word-break:break-all;font:600 13px/1.35 ui-monospace,monospace',val));var k=el('button','border:0;border-radius:10px;padding:9px 12px;background:#3b3b44;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none','Копировать');k.onclick=function(){copy(val,k)};r.appendChild(k);f.appendChild(r);mb.appendChild(f)}
@@ -135,7 +135,7 @@
   function buildPay(pane,provs,stars){
    var cur=provs[0];
    if(!stars){pane.appendChild(lbl('Оплатить через'));var pr0=el('div','display:grid;grid-template-columns:repeat('+Math.min(provs.length,2)+',1fr);gap:8px;margin-bottom:10px'),pcs=[];
-    provs.forEach(function(p){var b=el('button','display:flex;align-items:center;gap:10px;padding:14px;border-radius:14px;border:1px solid transparent;background:'+BG2+';color:#fff;font:700 15px system-ui;cursor:pointer','');b.appendChild(ico(p.id==='cryptobot'?'crypto':p.id,26));b.appendChild(el('span','',p.name));b.onclick=function(){cur=p;pcs.forEach(function(q){q[0].style.borderColor=q[1]===cur?AC:'transparent';q[0].style.background=q[1]===cur?'#252238':BG2})};pcs.push([b,p]);pr0.appendChild(b)});
+    provs.forEach(function(p){var b=el('button','display:flex;align-items:center;gap:10px;padding:14px;border-radius:14px;border:1px solid transparent;background:'+BG2+';color:#fff;font:700 15px system-ui;cursor:pointer','');b.appendChild(ico(p.id==='cryptobot'?'crypto':p.id,26));b.appendChild(el('span','',p.name));b.onclick=function(){cur=p;pcs.forEach(function(q){q[0].style.borderColor=q[1]===cur?AC:'transparent';q[0].style.background=q[1]===cur?'#2a2614':BG2})};pcs.push([b,p]);pr0.appendChild(b)});
     pcs[0][0].style.borderColor=AC;pcs[0][0].style.background='#252238';pane.appendChild(pr0)}
    pane.appendChild(lbl('Сумма (минимум '+(PY.min/100)+' Gram)'));
    var iw=el('div','display:flex;align-items:center;gap:8px;background:'+BG2+';border-radius:14px;padding:4px 16px;border:1px solid rgba(255,255,255,.06)'),pin=el('input','flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:700 20px system-ui;padding:14px 0');pin.type='number';pin.inputMode='decimal';pin.step='any';pin.placeholder='Введите сумму…';iw.appendChild(pin);iw.appendChild(ico('gram',24));pane.appendChild(iw);
@@ -178,7 +178,7 @@
   var av=el('div','margin-top:4px;font-size:12px;color:#9a9aa6');card.appendChild(av);c.appendChild(card);
   var ac=el('div','background:#1f1f23;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:12px 16px;margin-bottom:12px');var al=el('div','color:#9a9aa6;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px','Адрес TON-кошелька');ac.appendChild(al);
   var ad=el('input','width:100%;box-sizing:border-box;background:none;border:0;outline:0;color:#fff;font:600 14px ui-monospace,monospace;padding:4px 0');ad.placeholder='UQ… или EQ…';ad.autocapitalize='off';ad.spellcheck=false;try{ad.value=localStorage.getItem('fanup_wa')||''}catch(e){}ac.appendChild(ad);c.appendChild(ac);
-  var go=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#fff;background:#8470de;box-shadow:0 8px 24px rgba(255,157,61,.35);cursor:pointer;margin-bottom:8px','Вывести');c.appendChild(go);
+  var go=el('button','width:100%;padding:16px;border-radius:16px;border:0;font:800 17px system-ui;color:#141000;background:#ffcc00;box-shadow:none;cursor:pointer;margin-bottom:8px','Вывести');c.appendChild(go);
   var wl=el('div','display:none;color:#ffd23d;background:rgba(255,210,61,.1);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.4');var wt=el('div','font-weight:700','Осталось отыграть перед выводом'),wv=el('div','font:800 20px system-ui;margin:4px 0');wv.setAttribute('data-noi18n','');wl.appendChild(wt);wl.appendChild(wv);wl.appendChild(el('div','color:#b4b4c0','Делай ставки в любых играх — вывод откроется, когда остаток станет нулём.'));c.insertBefore(wl,go);
   var msg=el('div','text-align:center;font-size:14px;min-height:20px;margin-bottom:6px;color:#9a9aa6');c.appendChild(msg);
   c.appendChild(el('div','color:#9a9aa6;font-size:12px;line-height:1.45;margin-bottom:12px','Заявки обрабатываются вручную, обычно в течение нескольких часов. Проверь получателя: перевод не тому вернуть нельзя. Комиссию сети оплачиваем мы.'));
