@@ -151,11 +151,14 @@ function validState(s) { return s && typeof s === 'object' && !Array.isArray(s) 
 let gameCache = { m: 0, html: '' };
 function gameHtml() {
   const f = path.join(__dirname, 'game.html'), m = fs.statSync(f).mtimeMs, c = path.join(__dirname, 'client-sync.js'), m2 = fs.statSync(c).mtimeMs;
-  if (gameCache.m !== m + m2) {
+  const c3 = path.join(__dirname, 'chick.js'), m3 = fs.statSync(c3).mtimeMs;
+  if (gameCache.m !== m + m2 + m3) {
     let h = fs.readFileSync(f, 'utf8'); const js = fs.readFileSync(c, 'utf8');
     const inj = '<script src="https://telegram.org/js/telegram-web-app.js"></script><script>' + js + '</script>';
     h = h.includes('<head>') ? h.replace('<head>', () => '<head>' + inj) : inj + h;
-    gameCache = { m: m + m2, html: h };
+    const ck = '<script>' + fs.readFileSync(c3, 'utf8') + '</script>', at = h.lastIndexOf('</body>');
+    h = at >= 0 ? h.slice(0, at) + ck + h.slice(at) : h + ck;
+    gameCache = { m: m + m2 + m3, html: h };
   }
   return gameCache.html;
 }
@@ -212,7 +215,7 @@ async function tgSend(chat, text) { if (!BOT_TOKEN) return false; try { const r 
 const PAY = require('./pay')({ getB: () => B, now, BOT_TOKEN, GRAM_PER_TON, creditPlayer, loadPlayer, ensurePlayer, audit, fmtG, send, authUser, limited, readBody, testmode, tgNotify, onBot: u => BOT.update(u) });
 const SUP = require('./support')({ getB: () => B, now });
 const BOT = require('./bot')({ SUP, BOT_TOKEN, PAY, ADMIN_IDS, GRAM_PER_TON, MIN_TON, DEP_ADDR, WD_MIN, fmtG, ensurePlayer, loadPlayer, testmode, refStart: (a, b) => REF.bind(a, b, 'start') });
-const REF = require('./referrals')({ getB: () => B, BOT_TOKEN, fmtG, creditPlayer: (...a) => creditPlayer(...a), audit: (...a) => audit(...a), send, authUser, limited, ensurePlayer, testmode, game, picOf: id => picOf(id) });
+const REF = require('./referrals')({ ckOf: async id => { const x = await loadPlayer(id); return (x && x.state && x.state.ck) || 0; }, getB: () => B, BOT_TOKEN, fmtG, creditPlayer: (...a) => creditPlayer(...a), audit: (...a) => audit(...a), send, authUser, limited, ensurePlayer, testmode, game, picOf: id => picOf(id) });
 const PROMO = require('./promo')({ getB: () => B, game, audit: (...a) => audit(...a), send, authUser, limited, ensurePlayer, testmode, flush: () => flush(), picOf: id => picOf(id), link: id => REF.link(id), say: (...a) => REF.say(...a) });
 const AVA = require('./avatars')({ BOT_TOKEN, TG_API: process.env.TG_API_URL, fallback: id => (cache.get(id) || {}).photo || '' });
 const picOf = (id, saved) => AVA.url(id) || saved || (cache.get(id) || {}).photo || '';
@@ -419,6 +422,30 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true, state: game.pub(st) });
       } catch (e) { refund(); console.error('withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
     }
+    if (p === '/api/chick-withdraw' && req.method === 'POST') {
+      if (limited(ip, 20)) return send(res, 429, { error: 'rate' });
+      const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
+      const body = await readBody(req, 1024);
+      const pl = await ensurePlayer(u); if (pl.banned) return send(res, 403, { banned: true });
+      if (testmode.get(u.id)) return send(res, 400, { error: 'Выключи тест-режим, чтобы вывести' });
+      const st = pl.state, amount = body.amount, addr = String(body.addr || '');
+      if (!st || !st.srv) return send(res, 400, { error: 'обнови игру' });
+      if (!Number.isInteger(amount) || amount < 1000) return send(res, 400, { error: 'Минимум 1000 CHICK' });
+      if (!/^[UE]Q[A-Za-z0-9_-]{46}$/.test(addr)) return send(res, 400, { error: 'Неверный адрес кошелька' });
+      if (!(st.ck >= amount)) return send(res, 400, { error: 'Не хватает CHICK' });
+      const gold = st.ck >= 1000000;
+      st.ck -= amount; pl.ver++; pl.updated = now(); /* списали сразу */
+      const giveBack = () => { st.ck += amount; pl.ver++; };
+      try {
+        const cnt = (await B.batch([["SELECT COUNT(*) c FROM chick_withdrawals WHERE player=? AND status='pending'", [pl.id]]]))[0].rows[0].c;
+        if (cnt >= 3) { giveBack(); return send(res, 400, { error: 'Уже 3 заявки в обработке, дождись отправки' }); }
+        await B.batch([["INSERT INTO chick_withdrawals(player,amount,addr,status,created) VALUES(?,?,?,'pending',?)", [pl.id, amount, addr, now()]]]);
+        st.h = ['🐥 Вывод ' + amount + ' CHICK · заявка'].concat(st.h || []).slice(0, 40); pl.ver++;
+        await flush(); audit('system', 'chick-withdraw-request', pl.id, { amount });
+        tgNotify((gold ? '⭐ Gold · ' : '') + '🐥 Заявка на вывод ' + amount + ' CHICK\nИгрок: ' + pl.id + '\nАдрес: ' + addr + '\nОтправить и отметить: админка → вывод подарков');
+        return send(res, 200, { ok: true, state: game.pub(st) });
+      } catch (e) { giveBack(); console.error('chick-withdraw:', e.message); return send(res, 500, { error: 'Ошибка, попробуй ещё раз' }); }
+    }
     if (p === '/api/gift-withdraw' && req.method === 'POST') {
       if (limited(ip, 20)) return send(res, 429, { error: 'rate' });
       const u = authUser(req); if (!u) return send(res, 401, { error: 'auth' });
@@ -621,6 +648,18 @@ const server = http.createServer(async (req, res) => {
         audit(a.id, 'deposit-assign', pl.id, { hash: d.hash, coins }); return send(res, 200, { ok: true, coins });
       }
       if (req.method === 'GET' && route === 'pay') return send(res, 200, await PAY.adminInfo());
+      if (req.method === 'GET' && route === 'chick-withdrawals') return send(res, 200, { list: (await B.batch([['SELECT * FROM chick_withdrawals ORDER BY (status=\'pending\') DESC, id DESC LIMIT 100', []]]))[0].rows });
+      if (req.method === 'POST' && (m = /^chick-withdrawal\/(\d{1,12})\/(sent|reject)$/.exec(route))) {
+        const id = +m[1], w = (await B.batch([['SELECT * FROM chick_withdrawals WHERE id=?', [id]]]))[0].rows[0]; if (!w) return send(res, 404, { error: 'нет заявки' });
+        const to = m[2] === 'sent' ? 'sent' : 'rejected';
+        const up = (await B.batch([["UPDATE chick_withdrawals SET status=?, done=? WHERE id=? AND status='pending'", [to, now(), id]]]))[0];
+        if (up.changes !== 1) return send(res, 409, { error: 'уже обработана' });
+        if (to === 'rejected') {
+          const pl = await loadPlayer(w.player);
+          if (pl) { const st = game.normalize(pl.state || game.defaultState()); st.ck += w.amount; pl.state = st; pl.updated = now(); pl.arev++; pl.ver++; await flush(); }
+        }
+        audit(a.id, 'chick-withdraw-' + to, w.player, { id, amount: w.amount }); return send(res, 200, { ok: true });
+      }
       if (req.method === 'GET' && route === 'gift-withdrawals') return send(res, 200, { list: (await B.batch([['SELECT w.id,w.player,w.k,w.name,w.coins,w.status,w.created,w.done,w.note,p.name pname,p.username FROM gift_withdrawals w LEFT JOIN players p ON p.id=w.player ORDER BY (w.status=\'pending\') DESC, w.id DESC LIMIT 200', []]]))[0].rows });
       if (req.method === 'POST' && (m = /^gift-withdrawal\/(\d{1,12})\/(sent|reject)$/.exec(route))) {
         const b = await readBody(req, 2048), id = +m[1], w = (await B.batch([['SELECT * FROM gift_withdrawals WHERE id=?', [id]]]))[0].rows[0]; if (!w) return send(res, 404, { error: 'нет заявки' });

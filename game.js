@@ -30,6 +30,7 @@ function normalize(st) {
   if (!st.stats || typeof st.stats !== 'object' || Array.isArray(st.stats)) st.stats = {};
   if (st.lb !== undefined && !Array.isArray(st.lb)) st.lb = [];
   if (Array.isArray(st.lb)) st.lb = st.lb.filter(x => x && NF[+x.k] && +x.goal > 0 && Number.isFinite(+x.c)).slice(0, 20);
+  st.ck = Math.max(0, Math.floor(+st.ck) || 0);
   st.tc = Math.floor(+st.tc) || 0; st.tb = Math.floor(+st.tb) || 0; st.srv = 1; st.v2 = 1; st.v3 = 1;
   return st;
 }
@@ -41,6 +42,7 @@ function rec(st, game, bet, pay) {
   const s = st.stats && typeof st.stats === 'object' ? st.stats : (st.stats = {});
   bet = Math.max(0, Math.round(bet || 0)); pay = Math.max(0, Math.round(pay || 0));
   if (st.wg > 0 && !st._bonusRec) st.wg = Math.max(0, st.wg - bet); /* отыгрыш пополнения (ставки бонусом не считаются) */
+  if (!st._bonusRec) st.ck = (st.ck || 0) + bet; /* 100 CHICK за 1 Gram ставки (bet в сотых) */
   s.n = (s.n || 0) + 1; s.t = (s.t || 0) + bet; s.p = (s.p || 0) + pay; s.gm = s.gm || {}; s.gm[game] = (s.gm[game] || 0) + 1;
   s.gt = s.gt || {}; const g = s.gt[game] || (s.gt[game] = [0, 0]); g[0] += bet; g[1] += pay;
   if (!s.f) s.f = Date.now();
@@ -196,7 +198,7 @@ const TASKS = [['tc', 3, 200], ['tb', 3, 200], ['tc', 10, 800]];
 function daily(st) {
   const t = Date.now(), e = t - (st.bn || 0), lost = !st.bn || e >= 2 * DAY, day = lost ? 0 : (st.ds || 0);
   if (e < DAY) return { error: 'Бонус ещё не готов' };
-  const r = day < 7 ? DR[day] : DX; st.ds = day + 1; st.bn = t; st.b += r; hist(st, '🎁 Ежедневный бонус · день ' + (day + 1) + ' · +' + fmt(r) + ' Gram');
+  const r = (day < 7 ? DR[day] : DX) + ((st.ck || 0) >= 10000 ? 1 : 0); /* Bronze: +0,01 Gram */ st.ds = day + 1; st.bn = t; st.b += r; hist(st, '🎁 Ежедневный бонус · день ' + (day + 1) + ' · +' + fmt(r) + ' Gram');
   return { res: { r } };
 }
 function claim(st, b) {
@@ -206,6 +208,14 @@ function claim(st, b) {
   st.cd[i] = 1; st.b += TASKS[i][2]; return { res: {} };
 }
 
+/* бесплатный CHICK-кейс раз в сутки: [шанс, сколько CHICK] */
+const CKC = [[.5, 50], [.3, 100], [.15, 300], [.045, 1000], [.005, 5000]];
+function ckcase(st) {
+  if (Date.now() - (st.ckf || 0) < DAY) return { error: 'Кейс ещё не готов' };
+  let r = rnd(), v = CKC[0][1]; for (const [p, n] of CKC) { if (r < p) { v = n; break; } r -= p; }
+  st.ckf = Date.now(); st.ck = (st.ck || 0) + v; hist(st, '🐥 CHICK-кейс · +' + v + ' CHICK');
+  return { res: { ck: v } };
+}
 /* возвращает { error } или { res }. Меняет st. */
 /* ---- боты (названия как в игре) ---- */
 const BOTS = ['Ice БОТ', 'Fire БОТ', 'Лис БОТ', 'Мороз БОТ', 'Aryan БОТ', 'NBX БОТ', 'Pasha БОТ', 'Vlad БОТ'];
@@ -443,6 +453,7 @@ function act0(st, b, ctx) {
     case 'sync': reconcile(st, ctx); return { res: {} };
     case 'rbet': case 'rcash': case 'rsettle': return rocket(st, b, ctx);
     case 'daily': return daily(st);
+    case 'ckcase': return ckcase(st);
     case 'claim': return claim(st, b);
     case 'keep': keepPd(st); return { res: {} };
     case 'dsell': { const k = st.pd; if (k == null) return { error: 'нечего продавать' }; const v = cv(k); st.pd = null; st.b += v; hist(st, nm(k) + ' · продан +' + fmt(v) + ' Gram'); return { res: { v } }; }

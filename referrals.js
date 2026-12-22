@@ -51,7 +51,8 @@ module.exports = function makeRef(ctx) {
   async function onDeposit(player, coins) {
     if (!(REF_PCT > 0)) return;
     const r = (await q('SELECT ref FROM referrals WHERE player=?', [String(player)])).rows[0]; if (!r) return;
-    const add = Math.floor(coins * REF_PCT / 100); if (add <= 0) return;
+    const pct = REF_PCT + ((await ctx.ckOf(ref)) >= 100000 ? 2 : 0); /* Silver: +2% */
+    const add = Math.floor(coins * pct / 100); if (add <= 0) return;
     await q('INSERT INTO ref_income(player,pending,total) VALUES(?,?,?) ON CONFLICT(player) DO UPDATE SET pending=pending+excluded.pending, total=total+excluded.total', [r.ref, add, add]);
   }
 
