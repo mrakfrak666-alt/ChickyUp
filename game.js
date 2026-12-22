@@ -57,6 +57,19 @@ function rec(st, game, bet, pay) {
   if (pay > bet && pay > ((d.bw && d.bw.v) || 0)) d.bw = { v: pay, g: game, x };
   const dks = Object.keys(s.d); if (dks.length > 31) { dks.sort(); for (const k of dks.slice(0, dks.length - 31)) delete s.d[k]; }
 }
+/* выигрыш со ставки подарками: выдаём подарками на ту же сумму (не больше 5), мелкий остаток — в Gram */
+let PRIZES = null;
+function giftPay(st, w) {
+  if (!PRIZES) { /* только подарки, которые бывают в кейсах, от дорогих к дешёвым */
+    const set = new Set(); CASES.forEach(c => { (c[3] || []).forEach(k => set.add(k)); (c[5] || []).forEach(t => t[1].forEach(k => set.add(k))); });
+    PRIZES = [...set].filter(k => cv(k) > 0).sort((a, z) => cv(z) - cv(a));
+  }
+  const ks = []; let left = w;
+  while (ks.length < 5) { const k = PRIZES.find(x => cv(x) <= left); if (k === undefined) break; ks.push(k); left -= cv(k); }
+  ks.forEach(k => addG(st, k)); st.b += left;
+  if (ks.length) hist(st, nm(ks[0]) + ' · выигрыш подарками: ' + ks.length + ' шт' + (left ? ' + ' + fmt(left) + ' Gram' : ''));
+  return ks;
+}
 const isIdx = k => Number.isInteger(k) && k >= 0 && k < NF.length;
 
 
@@ -125,8 +138,8 @@ const mprob = (n, m) => { let p = 1; for (let i = 0; i < n; i++) p *= (MN - m - 
 const mmult = (n, m) => n ? Math.floor(.85 / mprob(n, m) * 100) / 100 : 1;
 function mnCash(st) {
   const g = st.mn, x = mmult(g.o.length, g.m), w = Math.floor(g.b * x), p = st._mx || [];
-  if (g.bx) st._bonusRec = 1; rec(st, 'mines', g.b, w); delete st._bonusRec; if (g.bx) lbPay(st, g.bx, w); else st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
-  return { res: { cash: true, x, w, p } };
+  if (g.bx) st._bonusRec = 1; rec(st, 'mines', g.b, w); delete st._bonusRec; let gp; if (g.bx) lbPay(st, g.bx, w); else if (g.gf) gp = giftPay(st, w); else st.b += w; st.mn = null; st._mx = null; hist(st, '💎 Мины · ×' + x.toFixed(2) + ' · +' + fmt(w) + ' Gram');
+  return { res: { cash: true, x, w, p, gp } };
 }
 function mines(st, b) {
   if (b.a === 'mnstart') {
@@ -158,7 +171,7 @@ function bunny(st, b) {
     st.b -= a; st.tb++; st.bu = { b: a, ch: c, p: 0, m: 1 }; return { res: {} };
   }
   const u = st.bu; if (!u) return { error: 'нет игры' };
-  const cash = () => { const w = Math.floor(u.b * u.m); if (u.bx) st._bonusRec = 1; rec(st, 'bunny', u.b, w); delete st._bonusRec; if (u.bx) lbPay(st, u.bx, w); else st.b += w; st.bu = null; return { res: { cash: true, w } }; };
+  const cash = () => { const w = Math.floor(u.b * u.m); if (u.bx) st._bonusRec = 1; rec(st, 'bunny', u.b, w); delete st._bonusRec; let gp; if (u.bx) lbPay(st, u.bx, w); else if (u.gf) gp = giftPay(st, w); else st.b += w; st.bu = null; return { res: { cash: true, w, gp } }; };
   if (b.a === 'bjump') {
     if (rnd() < BPR[u.ch][0]) { u.p++; u.m *= BPR[u.ch][1]; if (u.p >= BBN) return cash(); return { res: { ok: true } }; }
     if (u.bx) st._bonusRec = 1; rec(st, 'bunny', u.b, 0); delete st._bonusRec; if (u.bx) lbPay(st, u.bx, 0); st.bu = null; return { res: { ok: false } };
@@ -322,7 +335,7 @@ function rkResolve(st, ctx, manual) {
   if (now >= r.crashAt) { if (rk.bx) st._bonusRec = 1; rec(st, 'rocket', rk.b, 0); delete st._bonusRec; if (rk.bx) lbPay(st, rk.bx, 0); st.rk = null; return { lost: true, cp: r.cp }; }
   return null;
 }
-function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); if (rk.bx) st._bonusRec = 1; rec(st, 'rocket', rk.b, w); delete st._bonusRec; if (rk.bx) lbPay(st, rk.bx, w); else st.b += w; st.rk = null; return { win: true, m, w }; }
+function rkPay(st, m) { const rk = st.rk, w = Math.floor(rk.b * m); if (rk.bx) st._bonusRec = 1; rec(st, 'rocket', rk.b, w); delete st._bonusRec; let gp; if (rk.bx) lbPay(st, rk.bx, w); else if (rk.gf) gp = giftPay(st, w); else st.b += w; st.rk = null; return { win: true, m, w, gp }; }
 function rocket(st, b, ctx) {
   if (!ctx || !ctx.rocket) return { error: 'ракета недоступна' };
   if (b.a === 'rbet') {
@@ -367,10 +380,19 @@ function act(st, b, ctx) {
   const snap = JSON.stringify({ g: st.g, b: st.b, h: st.h, sn: st.sn });
   let v = 0; for (const k of Object.keys(need)) { st.g[k] -= need[k]; if (!st.g[k]) delete st.g[k]; v += cv(+k) * need[k]; }
   st.b += v;
+  /* в играх со свободной ставкой ставка равна цене подарков, без остатка из-за округления валюты */
+  if (b.a === 'up') { if (b.m === 'cc' || b.m === 'cg') b = Object.assign({}, b, { sv: v }); }
+  else if (b.bet !== undefined) b = Object.assign({}, b, { bet: v });
   const r = act0(st, b, ctx);
   if (r.error) { const o = JSON.parse(snap); st.g = o.g; st.b = o.b; st.h = o.h; st.sn = o.sn; return r; }
   hist(st, '🎁 Ставка подарками: ' + gs.length + ' шт · ' + fmt(v) + ' Gram');
   if (r.res && typeof r.res === 'object') r.res.gv = v;
+  const live = { mnstart: st.mn, bstart: st.bu, rbet: st.rk }[b.a];
+  if (live) live.gf = 1; /* выплата подарками — в конце раунда */
+  else if (b.a === 'slot' || b.a === 'dice' || b.a === 'race' || (b.a === 'up' && b.m === 'cc')) {
+    const pay = st.b - (JSON.parse(snap).b); /* всё, что пришло сверх баланса до ставки, — это выплата */
+    if (pay > 0) { st.b -= pay; const gp = giftPay(st, pay); if (r.res) r.res.gp = gp; }
+  }
   return r;
 }
 function actBonus(st, b, ctx) {

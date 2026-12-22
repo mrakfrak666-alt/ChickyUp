@@ -351,7 +351,7 @@ function picker(id){
   if(STK&&STK.id===id)STK.ks.forEach(function(k){sel[k]=(sel[k]||0)+1});
   var o=el('div','gpk'),bx=el('div','gpk-b');o.appendChild(bx);o.onclick=function(e){if(e.target===o)o.remove()};
   var hd=el('div','gpk-h');hd.appendChild(el('b','','Ставка подарками'));var x=el('button','gpk-x','×');x.onclick=function(){o.remove()};hd.appendChild(x);bx.appendChild(hd);
-  bx.appendChild(el('p','gpk-p','Выбери подарки из инвентаря. Ставка = их цена, выигрыш придёт в Gram.'));
+  bx.appendChild(el('p','gpk-p','Выбери подарки из инвентаря. Ставка = их цена. Выигрыш придёт подарками, мелкий остаток — в Gram. В общих играх (джекпот, Ice vs Fire) выигрыш в Gram.'));
   var LB=((window.S&&S.lb)||[]).filter(function(x){return !x.live});
   if(LB.length&&{bet:1,upbet:1,slbet:1,dcbet:1,minbet:1,bbet:1,rcbet:1}[id]){bx.appendChild(el('div','gpk-s','Бонус за пополнение'));LB.forEach(function(x){var r=el('button','gpk-bn'),im=el('span','im');im.innerHTML=img(x.k,40);r.appendChild(im);var t=el('span','t');t.innerHTML='<b>'+F2(x.c)+' '+GEM+'</b><small>цель '+F2(x.goal)+' Gram · '+((window.FX&&FX.NF[x.k])?FX.NF[x.k][0]:'')+'</small>';r.appendChild(t);r.appendChild(el('em','','Играть'));
     r.onclick=function(){var inp=D.getElementById(id),cur=inp?parseFloat(String(inp.value).replace(',','.')):0,mx=toCur(x.c);STK={id:id,bonus:x.t,v:x.c,k:x.k,ks:[]};if(inp&&!(cur>0&&cur<=mx)){ownSet=1;inp.value=String(Math.min(mx,toCur(Math.max(10,Math.floor(x.c/10)))));inp.dispatchEvent(new Event('input'));ownSet=0}o.remove();chip()};bx.appendChild(r)});
@@ -370,7 +370,10 @@ function picker(id){
     o.remove();chip()};
   upd();D.body.appendChild(o);
 }
-function wrapAct(){var F0=window.FANUP_SERVER&&FANUP_SERVER.act;if(!F0||F0.__gk)return;
+function gpNote(r){var g=r&&r.res&&r.res.gp;if(g&&g.length)setTimeout(function(){toast('🎁 Выигрыш подарками: '+g.map(function(k){return (window.FX&&FX.NF[k])?FX.NF[k][0]:'подарок'}).join(', '))},gpDelay(r));return r}
+function gpDelay(r){return r.res.fin||r.res.v!==undefined||r.res.won!==undefined?4000:300}
+function wrapAct(){var F1=window.FANUP_SERVER&&FANUP_SERVER.act;if(!F1||F1.__gk)return;
+  var F0=function(){return F1.apply(this,arguments).then(gpNote)};
   var A=function(body,opt){if(STK&&STK.bonus&&body&&GMAP[STK.id]===body.a&&body.bonus===undefined){body=Object.assign({},body,{bonus:STK.bonus});return F0.call(this,body,opt).then(function(r){setTimeout(chip,300);return r},function(e){setTimeout(chip,300);throw e})}
     if(STK&&!STK.bonus&&body&&GMAP[STK.id]===body.a&&!body.gifts){var my=STK;body=Object.assign({},body,{gifts:my.ks});
       return F0.call(this,body,opt).then(function(r){if(STK===my){STK=null;chip()}return r})}
